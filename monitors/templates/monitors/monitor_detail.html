@@ -1,0 +1,250 @@
+{% extends "monitors/base.html" %}
+
+{% block title %}{{ monitor.name }} — Green Signal{% endblock %}
+
+{% block extra_head %}
+<style>
+  .detail-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 14px;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+  }
+  .meta-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 12px;
+    margin-top: 16px;
+  }
+  .meta-item {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  .meta-label { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; }
+  .meta-val { font-weight: 600; margin-top: 2px; }
+  .chart-box {
+    width: 100%;
+    overflow-x: auto;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div style="margin-bottom:14px;">
+  <a href="{% url 'dashboard' %}">&larr; Voltar ao painel</a>
+</div>
+
+<section class="card">
+  <div class="detail-header">
+    <div>
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <h1 style="margin:0; font-size:1.45rem;">{{ monitor.name }}</h1>
+        <span class="badge badge-{{ monitor.status }}">{{ monitor.get_status_display }}</span>
+      </div>
+      <div class="muted" style="margin-top:4px; word-break:break-all;">{{ monitor.url }}</div>
+      {% if monitor.last_failure_reason %}
+      <div style="margin-top:8px; color:#fca5a5; font-size:0.9rem;">
+        <strong>Último erro:</strong> {{ monitor.last_failure_reason }}
+      </div>
+      {% endif %}
+    </div>
+
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <form method="post" action="{% url 'monitor_check_now' monitor.pk %}" style="margin:0;">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{% url 'monitor_detail' monitor.pk %}">
+        <button class="btn btn-sm" type="submit" {% if monitor.is_paused %}disabled{% endif %}>Verificar agora</button>
+      </form>
+      {% if monitor.is_paused %}
+      <form method="post" action="{% url 'monitor_resume' monitor.pk %}" style="margin:0;">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{% url 'monitor_detail' monitor.pk %}">
+        <button class="btn btn-primary btn-sm" type="submit">Retomar</button>
+      </form>
+      {% else %}
+      <form method="post" action="{% url 'monitor_pause' monitor.pk %}" style="margin:0;">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{% url 'monitor_detail' monitor.pk %}">
+        <button class="btn btn-sm" type="submit">Pausar</button>
+      </form>
+      {% endif %}
+      <a class="btn btn-sm" href="{% url 'monitor_edit' monitor.pk %}">Editar</a>
+      <form method="post" action="{% url 'monitor_delete' monitor.pk %}" style="margin:0;" onsubmit="return confirm('Excluir este monitor e todo o histórico?');">
+        {% csrf_token %}
+        <button class="btn btn-danger btn-sm" type="submit">Excluir</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="meta-grid">
+    <div class="meta-item">
+      <div class="meta-label">Intervalo</div>
+      <div class="meta-val">{{ monitor.check_interval_seconds }}s</div>
+    </div>
+    <div class="meta-item">
+      <div class="meta-label">Tempo limite</div>
+      <div class="meta-val">{{ monitor.timeout_seconds }}s</div>
+    </div>
+    <div class="meta-item">
+      <div class="meta-label">HTTP esperado</div>
+      <div class="meta-val">{{ monitor.expected_status_code }}</div>
+    </div>
+    <div class="meta-item">
+      <div class="meta-label">Limite de lentidão</div>
+      <div class="meta-val">{{ monitor.latency_threshold_ms }} ms</div>
+    </div>
+    <div class="meta-item">
+      <div class="meta-label">Último tempo</div>
+      <div class="meta-val">{% if monitor.last_response_time_ms is not None %}{{ monitor.last_response_time_ms }} ms{% else %}—{% endif %}</div>
+    </div>
+    <div class="meta-item">
+      <div class="meta-label">Validação JSON</div>
+      <div class="meta-val">
+        {% if monitor.json_field_path %}
+          <code>{{ monitor.json_field_path }} = {{ monitor.json_expected_value|default:"*" }}</code>
+        {% else %}
+          Desativada
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="card">
+  <h2 style="margin-top:0; font-size:1.1rem;">Gráfico de Latência (últimas 30 checagens)</h2>
+  <div class="chart-box" id="latency-chart-container">
+    <p class="muted">Ainda não há checagens registradas para exibir o gráfico.</p>
+  </div>
+</section>
+
+<section class="card">
+  <h2 style="margin-top:0; font-size:1.1rem;">Incidentes</h2>
+  {% if incidents %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Início</th>
+          <th>Fim</th>
+          <th>Duração</th>
+          <th>Motivo</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for inc in incidents %}
+        <tr>
+          <td>{{ inc.started_at|date:"d/m/Y H:i:s" }}</td>
+          <td>
+            {% if inc.ended_at %}
+              {{ inc.ended_at|date:"d/m/Y H:i:s" }}
+            {% else %}
+              <span class="badge badge-down">Em andamento</span>
+            {% endif %}
+          </td>
+          <td>{{ inc.duration_display }}</td>
+          <td>{{ inc.reason }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">Nenhum incidente registrado até o momento.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2 style="margin-top:0; font-size:1.1rem;">Histórico de Checagens</h2>
+  {% if checks %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Horário</th>
+          <th>Resultado</th>
+          <th>Código HTTP</th>
+          <th>Duração</th>
+          <th>Origem</th>
+          <th>Motivo da falha</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in checks %}
+        <tr>
+          <td>{{ c.checked_at|date:"d/m/Y H:i:s" }}</td>
+          <td>
+            {% if c.success and c.is_slow %}
+              <span class="badge badge-slow">Lento</span>
+            {% elif c.success %}
+              <span class="badge badge-operational">OK</span>
+            {% else %}
+              <span class="badge badge-down">Falha</span>
+            {% endif %}
+          </td>
+          <td>{{ c.status_code|default:"—" }}</td>
+          <td>{% if c.response_time_ms is not None %}{{ c.response_time_ms }} ms{% else %}—{% endif %}</td>
+          <td>{% if c.is_manual %}Manual{% else %}Automática{% endif %}</td>
+          <td>{{ c.failure_reason|default:"—" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">Nenhuma checagem executada ainda.</p>
+  {% endif %}
+</section>
+
+<script>
+  (function () {
+    const points = {{ chart_points_json|safe }};
+    const threshold = {{ monitor.latency_threshold_ms }};
+    const container = document.getElementById('latency-chart-container');
+    if (!container || !points || points.length === 0) return;
+
+    const width = Math.max(620, points.length * 26);
+    const height = 210;
+    const padLeft = 48;
+    const padRight = 18;
+    const padTop = 18;
+    const padBottom = 34;
+    const plotW = width - padLeft - padRight;
+    const plotH = height - padTop - padBottom;
+
+    const maxMs = Math.max(threshold * 1.2, ...points.map(p => p.ms), 100);
+    const yScale = (ms) => padTop + plotH - (ms / maxMs) * plotH;
+    const barW = Math.max(8, Math.floor(plotW / points.length) - 6);
+
+    const thresholdY = yScale(threshold).toFixed(1);
+    let bars = '';
+    points.forEach((p, idx) => {
+      const x = padLeft + (idx * plotW) / points.length + 3;
+      const y = yScale(p.ms);
+      const h = Math.max(2, padTop + plotH - y);
+      const color = !p.success ? '#ef4444' : (p.is_slow ? '#f59e0b' : '#22c55e');
+      bars += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW}" height="${h.toFixed(1)}" rx="3" fill="${color}">
+        <title>${p.label} — ${p.ms} ms (${!p.success ? 'Falha' : (p.is_slow ? 'Lento' : 'OK')})</title>
+      </rect>`;
+      if (idx === 0 || idx === points.length - 1 || idx % 5 === 0) {
+        bars += `<text x="${(x + barW / 2).toFixed(1)}" y="${height - 10}" text-anchor="middle" fill="#94a3b8" font-size="10">${p.label}</text>`;
+      }
+    });
+
+    container.innerHTML = `
+      <svg viewBox="0 0 ${width} ${height}" width="100%" height="${height}" role="img" aria-label="Gráfico de latência">
+        <line x1="${padLeft}" y1="${padTop}" x2="${padLeft}" y2="${padTop + plotH}" stroke="#243352" />
+        <line x1="${padLeft}" y1="${padTop + plotH}" x2="${width - padRight}" y2="${padTop + plotH}" stroke="#243352" />
+        <line x1="${padLeft}" y1="${thresholdY}" x2="${width - padRight}" y2="${thresholdY}" stroke="#f59e0b" stroke-dasharray="5,4" />
+        <text x="${padLeft - 6}" y="${padTop + 10}" text-anchor="end" fill="#94a3b8" font-size="10">${Math.round(maxMs)}ms</text>
+        <text x="${padLeft - 6}" y="${thresholdY}" text-anchor="end" fill="#f59e0b" font-size="10">${threshold}ms</text>
+        <text x="${padLeft - 6}" y="${padTop + plotH}" text-anchor="end" fill="#94a3b8" font-size="10">0ms</text>
+        ${bars}
+      </svg>
+    `;
+  })();
+</script>
+{% endblock %}

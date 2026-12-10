@@ -1,0 +1,57 @@
+{% extends "monitors/base.html" %}
+
+{% block title %}Entrar — Green Signal{% endblock %}
+
+{% block extra_head %}
+<style>
+  .login-wrap {
+    max-width: 400px;
+    margin: 64px auto;
+  }
+  .field { margin-bottom: 16px; }
+  label { display: block; margin-bottom: 6px; font-size: 0.88rem; color: var(--muted); font-weight: 600; }
+  input[type="text"], input[type="password"] {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    font-size: 0.95rem;
+  }
+  input:focus { outline: 2px solid var(--primary); border-color: transparent; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="login-wrap">
+  <div class="card">
+    <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px;">
+      <span class="brand-dot"></span>
+      <h1 style="margin:0; font-size:1.35rem;">Green Signal</h1>
+    </div>
+    <p class="muted" style="margin-top:0; margin-bottom:20px;">
+      Acesse o painel de monitoramento de sites e APIs.
+    </p>
+
+    {% if form.errors %}
+    <div class="alert alert-error" style="margin-bottom:16px;">
+      Usuário ou senha inválidos. Tente novamente.
+    </div>
+    {% endif %}
+
+    <form method="post">
+      {% csrf_token %}
+      <div class="field">
+        <label for="id_username">Usuário</label>
+        <input type="text" name="username" id="id_username" autofocus required>
+      </div>
+      <div class="field">
+        <label for="id_password">Senha</label>
+        <input type="password" name="password" id="id_password" required>
+      </div>
+      <button type="submit" class="btn btn-primary" style="width:100%; padding:10px;">Entrar</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
