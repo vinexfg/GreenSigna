@@ -3,6 +3,7 @@ import json
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from .forms import MonitorForm
@@ -90,7 +91,7 @@ def monitor_detail(request, pk: int):
     chart_checks = list(reversed(checks[:30]))
     chart_points = [
         {
-            'label': c.checked_at.strftime('%H:%M:%S'),
+            'label': timezone.localtime(c.checked_at).strftime('%H:%M:%S'),
             'ms': c.response_time_ms or 0,
             'success': c.success,
             'is_slow': c.is_slow,
