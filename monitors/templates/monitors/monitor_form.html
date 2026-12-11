@@ -1,81 +1,35 @@
 {% extends "monitors/base.html" %}
-
-{% block title %}{% if is_edit %}Editar Monitor{% else %}Novo Monitor{% endif %} — Green Signal{% endblock %}
-
-{% block extra_head %}
-<style>
-  .form-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-    gap: 16px;
-  }
-  .field label {
-    display: block;
-    margin-bottom: 6px;
-    font-size: 0.88rem;
-    font-weight: 600;
-    color: var(--muted);
-  }
-  .field input {
-    width: 100%;
-    padding: 10px 12px;
-    border-radius: 8px;
-    border: 1px solid var(--border);
-    background: var(--surface-2);
-    color: var(--text);
-    font-size: 0.95rem;
-  }
-  .field input:focus { outline: 2px solid var(--primary); border-color: transparent; }
-  .errorlist {
-    margin: 6px 0 0;
-    padding-left: 18px;
-    color: #fca5a5;
-    font-size: 0.82rem;
-  }
-  .help { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
-</style>
-{% endblock %}
+{% block title %}{% if is_edit %}Editar monitor{% else %}Novo monitor{% endif %} — Green Signal{% endblock %}
 
 {% block content %}
-<div style="margin-bottom:16px;">
-  <a href="{% url 'dashboard' %}">&larr; Voltar ao painel</a>
-</div>
-
-<div class="card">
-  <h1 style="margin-top:0; font-size:1.4rem;">
-    {% if is_edit %}Editar Monitor: {{ monitor.name }}{% else %}Cadastrar Novo Monitor{% endif %}
-  </h1>
-  <p class="muted" style="margin-top:0;">
-    Configure a URL, critérios HTTP e validação opcional de campo JSON para APIs.
-  </p>
+<a class="back-link" href="{% url 'dashboard' %}">← Voltar ao painel</a>
+<section class="card form-card" aria-labelledby="form-title">
+  <header class="form-heading">
+    <h1 id="form-title">{% if is_edit %}Editar monitor: {{ monitor.name }}{% else %}Cadastrar monitor{% endif %}</h1>
+    <p class="page-description">Configure a URL, os critérios HTTP e a validação opcional de JSON.</p>
+  </header>
 
   <form method="post">
     {% csrf_token %}
     {% if form.non_field_errors %}
-      <div class="alert alert-error" style="margin-bottom:16px;">{{ form.non_field_errors }}</div>
+    <div class="alert alert-error" role="alert">{{ form.non_field_errors }}</div>
     {% endif %}
-
     <div class="form-grid">
       {% for field in form %}
-      <div class="field">
+      <div class="field{% if field.name == 'name' or field.name == 'url' %} field-wide{% endif %}">
         <label for="{{ field.id_for_label }}">{{ field.label }}</label>
         {{ field }}
         {% if field.help_text %}
-          <div class="help">{{ field.help_text }}</div>
+        <div class="help" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</div>
         {% endif %}
         {{ field.errors }}
       </div>
       {% endfor %}
     </div>
-
-    <div style="display:flex; gap:10px; margin-top:22px; flex-wrap:wrap;">
-      <button type="submit" class="btn btn-primary">
-        {% if is_edit %}Salvar alterações{% else %}Criar monitor{% endif %}
-      </button>
-      <a class="btn" href="{% if is_edit %}{% url 'monitor_detail' monitor.pk %}{% else %}{% url 'dashboard' %}{% endif %}">
-        Cancelar
-      </a>
+    <div class="action-group form-actions">
+      <button type="submit" class="btn btn-primary">{% if is_edit %}Salvar alterações{% else %}Criar monitor{% endif %}</button>
+      <a class="btn" href="{% if is_edit %}{% url 'monitor_detail' monitor.pk %}{% else %}{% url 'dashboard' %}{% endif %}">Cancelar</a>
     </div>
   </form>
-</div>
+</section>
 {% endblock %}

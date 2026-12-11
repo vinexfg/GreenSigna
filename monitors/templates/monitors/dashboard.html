@@ -1,232 +1,156 @@
 {% extends "monitors/base.html" %}
-
+{% load static %}
 {% block title %}Painel — Green Signal{% endblock %}
-
 {% block extra_head %}
-<style>
-  .header-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-    flex-wrap: wrap;
-    margin-bottom: 20px;
-  }
-  .kpi-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    gap: 12px;
-    margin-bottom: 20px;
-  }
-  .kpi-card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 14px 16px;
-  }
-  .kpi-label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
-  .kpi-value { font-size: 1.65rem; font-weight: 700; margin-top: 4px; }
-  .actions-cell { display: flex; gap: 6px; flex-wrap: wrap; }
-  .warn-note {
-    display: inline-block;
-    margin-top: 4px;
-    font-size: 0.78rem;
-    color: var(--amber);
-  }
-  .fail-note {
-    display: block;
-    margin-top: 4px;
-    font-size: 0.78rem;
-    color: #fca5a5;
-  }
-  .refresh-toggle {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 0.85rem;
-    color: var(--muted);
-  }
-</style>
+<script src="{% static 'monitors/dashboard.js' %}" defer></script>
 {% endblock %}
 
 {% block content %}
-<div class="header-row">
-  <div>
-    <h1 style="margin:0; font-size:1.5rem;">Painel de Monitoramento</h1>
-    <p class="muted" style="margin:4px 0 0;">Acompanhe disponibilidade, latência e incidentes em tempo real.</p>
-  </div>
-  <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
-    <label class="refresh-toggle">
-      <input type="checkbox" id="auto-refresh-toggle" checked>
-      Atualizar automaticamente (5s)
-    </label>
-    <a class="btn btn-primary" href="{% url 'monitor_create' %}">+ Cadastrar Monitor</a>
-  </div>
-</div>
-
-<section class="kpi-grid">
-  <div class="kpi-card">
-    <div class="kpi-label">Monitores</div>
-    <div class="kpi-value">{{ counts.total }}</div>
-  </div>
-  <div class="kpi-card">
-    <div class="kpi-label">Operacionais</div>
-    <div class="kpi-value" style="color:var(--green);">{{ counts.operational }}</div>
-  </div>
-  <div class="kpi-card">
-    <div class="kpi-label">Lentos</div>
-    <div class="kpi-value" style="color:var(--amber);">{{ counts.slow }}</div>
-  </div>
-  <div class="kpi-card">
-    <div class="kpi-label">Indisponíveis</div>
-    <div class="kpi-value" style="color:var(--red);">{{ counts.down }}</div>
-  </div>
-  <div class="kpi-card">
-    <div class="kpi-label">Pausados</div>
-    <div class="kpi-value" style="color:var(--slate);">{{ counts.paused }}</div>
-  </div>
-  <div class="kpi-card">
-    <div class="kpi-label">Incidentes Abertos</div>
-    <div class="kpi-value" style="color:{% if counts.open_incidents > 0 %}var(--red){% else %}var(--green){% endif %};">
-      {{ counts.open_incidents }}
+<div id="dashboard">
+  <header class="dashboard-heading" data-entrance="heading">
+    <div>
+      <h1>Painel de monitoramento</h1>
+      <p class="page-description">Disponibilidade, latência e incidentes dos seus serviços.</p>
     </div>
-  </div>
-</section>
+    <div class="dashboard-actions" data-entrance="actions">
+      <label class="refresh-toggle">
+        <input type="checkbox" id="auto-refresh-toggle" checked>
+        Atualizar a cada 5 s
+      </label>
+      <a class="btn btn-primary" href="{% url 'monitor_create' %}"><span aria-hidden="true">+</span> Cadastrar monitor</a>
+      <p id="refresh-note" class="refresh-note" role="status" hidden></p>
+    </div>
+  </header>
 
-{% if open_incidents %}
-<section class="card" style="border-color: rgba(239, 68, 68, 0.45);">
-  <h2 style="margin-top:0; font-size:1.1rem; color:#fca5a5;">Incidentes Abertos ({{ open_incidents|length }})</h2>
-  <div class="table-wrap">
-    <table>
-      <thead>
-        <tr>
-          <th>Monitor</th>
-          <th>Início</th>
-          <th>Duração</th>
-          <th>Motivo</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for inc in open_incidents %}
-        <tr>
-          <td><a href="{% url 'monitor_detail' inc.monitor.pk %}"><strong>{{ inc.monitor.name }}</strong></a></td>
-          <td>{{ inc.started_at|date:"d/m/Y H:i:s" }}</td>
-          <td>{{ inc.duration_display }}</td>
-          <td>{{ inc.reason }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</section>
-{% endif %}
+  <section id="dashboard-kpis" class="kpi-grid" aria-label="Indicadores do monitoramento">
+    <article class="kpi-card tone-blue" data-entrance="kpi">
+      <span class="kpi-mark" aria-hidden="true"></span><h2>Monitores</h2><strong>{{ counts.total }}</strong>
+    </article>
+    <article class="kpi-card tone-green" data-entrance="kpi">
+      <span class="kpi-mark" aria-hidden="true"></span><h2>Operacionais</h2><strong>{{ counts.operational }}</strong>
+    </article>
+    <article class="kpi-card tone-amber" data-entrance="kpi">
+      <span class="kpi-mark" aria-hidden="true"></span><h2>Lentos</h2><strong>{{ counts.slow }}</strong>
+    </article>
+    <article class="kpi-card tone-red" data-entrance="kpi">
+      <span class="kpi-mark" aria-hidden="true"></span><h2>Indisponíveis</h2><strong>{{ counts.down }}</strong>
+    </article>
+    <article class="kpi-card tone-slate" data-entrance="kpi">
+      <span class="kpi-mark" aria-hidden="true"></span><h2>Pausados</h2><strong>{{ counts.paused }}</strong>
+    </article>
+    <article class="kpi-card {% if counts.open_incidents %}tone-red{% else %}tone-slate{% endif %}" data-entrance="kpi">
+      <span class="kpi-mark" aria-hidden="true"></span><h2>Incidentes abertos</h2><strong>{{ counts.open_incidents }}</strong>
+    </article>
+  </section>
 
-<section class="card">
-  <h2 style="margin-top:0; font-size:1.1rem;">Monitores Cadastrados</h2>
-  {% if monitors %}
-  <div class="table-wrap">
-    <table>
-      <thead>
-        <tr>
-          <th>Serviço</th>
-          <th>Status</th>
-          <th>Última checagem</th>
-          <th>Tempo de resposta</th>
-          <th>Ações</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for m in monitors %}
-        <tr>
-          <td>
-            <a href="{% url 'monitor_detail' m.pk %}"><strong>{{ m.name }}</strong></a>
-            <div class="muted" style="word-break:break-all;">{{ m.url }}</div>
-            {% if m.json_field_path %}
-            <div class="muted">JSON: <code>{{ m.json_field_path }} = {{ m.json_expected_value|default:"(presente)" }}</code></div>
-            {% endif %}
-          </td>
-          <td>
-            <span class="badge badge-{{ m.status }}">{{ m.get_status_display }}</span>
-            {% if m.manual_check_requested_at %}
-            <div class="muted" style="margin-top:4px;">Verificação manual na fila...</div>
-            {% endif %}
-            {% if m.consecutive_failures == 1 and m.last_failure_reason %}
-            <span class="warn-note">1ª falha registrada (incidente abre na 2ª falha)</span>
-            {% endif %}
-            {% if m.last_failure_reason %}
-            <span class="fail-note">Último erro: {{ m.last_failure_reason }}</span>
-            {% endif %}
-          </td>
-          <td>
-            {% if m.last_checked_at %}
-              {{ m.last_checked_at|date:"d/m/Y H:i:s" }}
-              {% if m.last_status_code %}
-              <div class="muted">HTTP {{ m.last_status_code }}</div>
+  <div id="dashboard-incidents">
+    {% if open_incidents %}
+    <section class="card incident-card" aria-labelledby="active-incidents">
+      <div class="section-head">
+        <h2 id="active-incidents">Incidentes abertos</h2>
+        <span class="badge badge-down">{{ counts.open_incidents }} ativo{{ counts.open_incidents|pluralize }}</span>
+      </div>
+      <div class="table-wrap">
+        <table class="responsive-table incident-table" role="table" aria-labelledby="active-incidents">
+          <thead role="rowgroup"><tr role="row">
+            <th scope="col" role="columnheader">Monitor</th>
+            <th scope="col" role="columnheader">Início</th>
+            <th scope="col" role="columnheader">Duração</th>
+            <th scope="col" role="columnheader">Motivo</th>
+          </tr></thead>
+          <tbody role="rowgroup">
+            {% for inc in open_incidents %}
+            <tr role="row">
+              <td role="cell" class="row-name"><a href="{% url 'monitor_detail' inc.monitor.pk %}">{{ inc.monitor.name }}</a></td>
+              <td role="cell" data-label="Início">{{ inc.started_at|date:"d/m/Y H:i:s" }}</td>
+              <td role="cell" data-label="Duração">{{ inc.duration_display }}</td>
+              <td role="cell" data-label="Motivo" class="row-wide">{{ inc.reason }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+    {% endif %}
+  </div>
+
+  <section id="dashboard-monitors" class="card monitors-card" aria-labelledby="monitor-list" data-entrance="monitors">
+    <div class="section-head"><h2 id="monitor-list">Monitores cadastrados</h2></div>
+    {% if monitors %}
+    <div class="table-wrap" data-entrance="table">
+      <table class="responsive-table monitors-table" role="table" aria-labelledby="monitor-list">
+        <thead role="rowgroup"><tr role="row">
+          <th scope="col" role="columnheader">Serviço</th>
+          <th scope="col" role="columnheader">Status</th>
+          <th scope="col" role="columnheader">Tempo de resposta</th>
+          <th scope="col" role="columnheader">Última checagem</th>
+          <th scope="col" role="columnheader">Ações</th>
+        </tr></thead>
+        <tbody role="rowgroup">
+          {% for m in monitors %}
+          <tr role="row">
+            <td role="cell" class="row-name monitor-name">
+              <a href="{% url 'monitor_detail' m.pk %}">{{ m.name }}</a>
+              <div class="subtext monitor-url" title="{{ m.url }}">{{ m.url }}</div>
+              {% if m.json_field_path %}
+              <div class="subtext">JSON <code>{{ m.json_field_path }} = {{ m.json_expected_value|default:"(presente)" }}</code></div>
               {% endif %}
-            {% else %}
-              <span class="muted">Nunca verificado</span>
-            {% endif %}
-          </td>
-          <td>
-            {% if m.last_response_time_ms is not None %}
+            </td>
+            <td role="cell" data-label="Status" class="monitor-state">
+              <span class="badge badge-{{ m.status }}">{{ m.get_status_display }}</span>
+              {% if m.manual_check_requested_at %}
+              <div class="subtext">Verificação manual na fila</div>
+              {% endif %}
+              {% if m.consecutive_failures == 1 and m.last_failure_reason %}
+              <div class="subtext warn-note">1ª falha registrada. O incidente abre na 2ª falha.</div>
+              {% endif %}
+              {% if m.last_failure_reason %}
+              <div class="subtext fail-note">Último erro: {{ m.last_failure_reason }}</div>
+              {% endif %}
+            </td>
+            <td role="cell" data-label="Tempo de resposta" class="monitor-latency">
+              {% if m.last_response_time_ms is not None %}
               <strong>{{ m.last_response_time_ms }} ms</strong>
-              <div class="muted">Limite: {{ m.latency_threshold_ms }} ms</div>
-            {% else %}
-              <span class="muted">—</span>
-            {% endif %}
-          </td>
-          <td>
-            <div class="actions-cell">
-              <form method="post" action="{% url 'monitor_check_now' m.pk %}" style="margin:0;">
-                {% csrf_token %}
-                <button class="btn btn-sm" type="submit" {% if m.is_paused %}disabled title="Retome o monitor antes de verificar"{% endif %}>
-                  Verificar agora
-                </button>
-              </form>
-              {% if m.is_paused %}
-              <form method="post" action="{% url 'monitor_resume' m.pk %}" style="margin:0;">
-                {% csrf_token %}
-                <button class="btn btn-primary btn-sm" type="submit">Retomar</button>
-              </form>
-              {% else %}
-              <form method="post" action="{% url 'monitor_pause' m.pk %}" style="margin:0;">
-                {% csrf_token %}
-                <button class="btn btn-sm" type="submit">Pausar</button>
-              </form>
-              {% endif %}
-              <a class="btn btn-sm" href="{% url 'monitor_detail' m.pk %}">Detalhes</a>
-            </div>
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-  {% else %}
-  <p class="muted">
-    Nenhum monitor cadastrado ainda.
-    <a href="{% url 'monitor_create' %}">Cadastre o primeiro monitor</a>
-    ou execute <code>python manage.py seed_demo</code> para criar o monitor de demonstração.
-  </p>
-  {% endif %}
-</section>
-
-<script>
-  (function () {
-    const toggle = document.getElementById('auto-refresh-toggle');
-    if (!toggle) return;
-    const saved = localStorage.getItem('gs_auto_refresh');
-    if (saved !== null) {
-      toggle.checked = saved === 'true';
-    }
-    toggle.addEventListener('change', function () {
-      localStorage.setItem('gs_auto_refresh', String(toggle.checked));
-    });
-    setInterval(function () {
-      if (toggle.checked) {
-        window.location.reload();
-      }
-    }, 5000);
-  })();
-</script>
+              <div class="subtext">Limite {{ m.latency_threshold_ms }} ms</div>
+              {% else %}<span class="muted">—</span>{% endif %}
+            </td>
+            <td role="cell" data-label="Última checagem" class="monitor-check">
+              {% if m.last_checked_at %}
+              {{ m.last_checked_at|date:"d/m/Y H:i:s" }}
+              {% if m.last_status_code %}<div class="subtext">HTTP {{ m.last_status_code }}</div>{% endif %}
+              {% else %}<span class="muted">Nunca verificado</span>{% endif %}
+            </td>
+            <td role="cell" class="row-actions">
+              <div class="action-group">
+                <form method="post" action="{% url 'monitor_check_now' m.pk %}">
+                  {% csrf_token %}
+                  <button class="btn btn-sm" type="submit" {% if m.is_paused %}disabled title="Retome o monitor antes de verificar"{% endif %}>Verificar agora</button>
+                </form>
+                {% if m.is_paused %}
+                <form method="post" action="{% url 'monitor_resume' m.pk %}">
+                  {% csrf_token %}
+                  <button class="btn btn-sm" type="submit">Retomar</button>
+                </form>
+                {% else %}
+                <form method="post" action="{% url 'monitor_pause' m.pk %}">
+                  {% csrf_token %}
+                  <button class="btn btn-sm" type="submit">Pausar</button>
+                </form>
+                {% endif %}
+                <a class="btn btn-sm" href="{% url 'monitor_detail' m.pk %}">Detalhes</a>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <p>Nenhum monitor cadastrado.</p>
+      <a href="{% url 'monitor_create' %}">Cadastre o primeiro monitor</a>
+    </div>
+    {% endif %}
+  </section>
+</div>
 {% endblock %}

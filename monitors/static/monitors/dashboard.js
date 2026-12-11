@@ -1,0 +1,86 @@
+(() => {
+  const dashboard = document.getElementById("dashboard");
+  const toggle = document.getElementById("auto-refresh-toggle");
+  const note = document.getElementById("refresh-note");
+  if (!dashboard || !toggle || !note) return;
+
+  const entranceKey = "gs_dashboard_entrance";
+  const refreshKey = "gs_auto_refresh";
+  const regions = ["dashboard-kpis", "dashboard-incidents", "dashboard-monitors"];
+  let refreshing = false;
+  let pointerRegion = null;
+
+  try {
+    if (!sessionStorage.getItem(entranceKey)) {
+      sessionStorage.setItem(entranceKey, "seen");
+      dashboard.classList.add("is-entering");
+      setTimeout(() => dashboard.classList.remove("is-entering"), 1400);
+    }
+    const saved = localStorage.getItem(refreshKey);
+    if (saved !== null) toggle.checked = saved === "true";
+  } catch {
+    // Sem armazenamento, a preferência continua disponível nesta página.
+  }
+
+  toggle.addEventListener("change", () => {
+    try {
+      localStorage.setItem(refreshKey, String(toggle.checked));
+    } catch {
+      // O estado do próprio controle ainda governa a atualização nesta aba.
+    }
+    if (toggle.checked) void refresh();
+    else note.hidden = true;
+  });
+
+  dashboard.addEventListener("pointerdown", (event) => {
+    pointerRegion = event.target.closest("#dashboard-incidents, #dashboard-monitors");
+  });
+  for (const name of ["pointerup", "pointercancel"]) {
+    window.addEventListener(name, () => { pointerRegion = null; });
+  }
+
+  function signature(region) {
+    const copy = region.cloneNode(true);
+    for (const token of copy.querySelectorAll('input[name="csrfmiddlewaretoken"]')) {
+      token.removeAttribute("value");
+    }
+    return copy.innerHTML;
+  }
+
+  async function refresh() {
+    if (refreshing || !toggle.checked || document.hidden) return;
+    refreshing = true;
+    try {
+      const response = await fetch(location.href, {
+        cache: "no-store", mode: "same-origin", signal: AbortSignal.timeout(4000)
+      });
+      if (!response.ok || response.redirected) throw new Error("Painel indisponível");
+      const updated = new DOMParser().parseFromString(await response.text(), "text/html");
+      if (!updated.getElementById("dashboard")) throw new Error("Resposta sem o painel");
+      if (!toggle.checked || document.hidden) return;
+
+      const top = window.scrollY;
+      const left = window.scrollX;
+      let changed = false;
+      for (const id of regions) {
+        const current = document.getElementById(id);
+        const next = updated.getElementById(id);
+        if (!current || !next || current === pointerRegion || current.contains(document.activeElement)) continue;
+        if (signature(current) === signature(next)) continue;
+        current.replaceChildren(...next.childNodes);
+        changed = true;
+      }
+      if (changed) window.scrollTo({ top, left, behavior: "instant" });
+      note.hidden = true;
+    } catch {
+      if (toggle.checked) {
+        note.textContent = "Não foi possível atualizar. Os últimos dados continuam visíveis.";
+        note.hidden = false;
+      }
+    } finally {
+      refreshing = false;
+    }
+  }
+
+  setInterval(() => { void refresh(); }, 5000);
+})();

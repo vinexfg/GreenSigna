@@ -1,0 +1,143 @@
+.access-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, .82fr);
+  max-width: 1130px;
+  min-height: 570px;
+  margin: clamp(12px, 6vh, 66px) auto 0;
+  overflow: hidden;
+  border: 1px solid #355448;
+  border-top-color: #698c7c;
+  border-radius: 25px;
+  background:
+    radial-gradient(ellipse at 12% 106%, #153b38 0, #101b22 43%, transparent 67%),
+    linear-gradient(138deg, #142328, #0c171a 48%, #101d21);
+  box-shadow: inset 0 1px 0 #c9ffdf20, 0 5px 0 #070e13,
+    0 28px 47px #02080990, 0 66px 105px #02080966;
+}
+
+.access-intro {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 65px;
+  padding: clamp(28px, 5vw, 60px);
+  border-inline-end: 1px solid #41605777;
+  background: radial-gradient(ellipse at 100% 76%, #103b2c88, transparent 62%);
+}
+.access-brand, .access-copy { animation: access-intro 750ms var(--ease) backwards; }
+.access-copy { animation-delay: 125ms; }
+.access-copy h1 { max-width: 10ch; font-size: clamp(2.6rem, 6vw, 5.25rem); text-shadow: 0 5px 26px #020b0ce6; }
+.access-copy p { max-width: 31ch; margin-top: 19px; color: #b4c9c7; font-size: 1rem; }
+.scope {
+  position: absolute;
+  inset: 7% -5% 0 9%;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: .82;
+}
+.scope-grid {
+  position: absolute;
+  inset: -9% 5% 15% 10%;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse, transparent 41%, #62ca9829 41.5% 42%, transparent 42.5% 54%, #6cdba129 54.5% 55%, transparent 55.5% 66%, #79f2bc2b 66.5% 67%, transparent 68%),
+    repeating-linear-gradient(0deg, #6fcbaf1f 0px 1px, transparent 1px 28px),
+    repeating-linear-gradient(90deg, #6fcbaf1f 0px 1px, transparent 1px 28px);
+  transform: perspective(850px) rotateY(-16deg) rotate(-13deg);
+  mask-image: radial-gradient(ellipse, #000 36%, transparent 77%);
+}
+.scope-sweep {
+  position: absolute;
+  inset: 2% 19% 27% 12%;
+  border-radius: 50%;
+  mask-image: radial-gradient(ellipse, #000, transparent 68%);
+  background: conic-gradient(from -26deg, transparent, #63ed9d3b 15deg, transparent 73deg);
+  animation: access-sweep 3.1s var(--ease) 100ms both;
+}
+.scope-core, .scope-point { position: absolute; border-radius: 50%; }
+.scope-core {
+  inset: 24% 32% auto auto;
+  width: 16px;
+  height: 16px;
+  border: 3px solid #d5ffe6;
+  background: #73eab0;
+  box-shadow: 0 0 11px #c9ffe7, 0 0 35px 12px #54f7a958;
+}
+.scope-point { width: 5px; height: 5px; background: #85efba; box-shadow: 0 0 14px 3px #7ff8b27a; }
+.scope-point-a { top: 37%; left: 25%; }
+.scope-point-b { top: 11%; right: 24%; }
+
+.access-form-side {
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  min-width: 0;
+  padding: clamp(23px, 5vw, 70px);
+  perspective: 950px;
+  animation: access-intro 820ms var(--ease) 225ms backwards;
+}
+.access-form-side .login-card {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  margin: 0;
+  padding: clamp(22px, 3.5vw, 37px);
+  border: 1px solid #406858;
+  border-top-color: #b4ffd0;
+  border-radius: 20px;
+  background:
+    radial-gradient(ellipse at var(--light-x, 50%) 0, #75efb34f, transparent 51%),
+    linear-gradient(155deg, #172d28, #101c21 60%, #0c171b);
+  box-shadow: inset 0 2px 0 #ddffe75c, inset 0 8px 14px #91ffd81e, inset 0 -2px 0 #071211aa,
+    0 5px 0 #0a1619, 0 12px 23px #03080dd6, 0 28px 49px #03080da6,
+    0 -12px 42px -24px #8dffc1b3;
+  transform: translateY(var(--lift, 0px)) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+  transition: transform 330ms var(--ease);
+}
+.access-form-side .login-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 14% auto;
+  height: 1px;
+  pointer-events: none;
+  border-radius: 50%;
+  background: linear-gradient(90deg, transparent, #d3ffe5, transparent);
+  box-shadow: 0 0 17px 5px #7bf3b44d;
+}
+.login-card h2 { font-size: clamp(1.5rem, 3vw, 2rem); line-height: 1.15; }
+.login-card > .page-description { margin: 8px 0 23px; }
+.login-card .field input { min-height: 46px; border-color: #527366; background: #0a161d; }
+.login-submit { min-height: 46px; margin-top: 7px; }
+.access-arrow { transition: transform 230ms var(--ease); }
+.access-error { animation: access-intro 360ms var(--ease) backwards; }
+.login-submit[disabled] .access-arrow { opacity: 0; }
+
+@media (hover: hover) and (pointer: fine) {
+  .login-submit:hover .access-arrow { transform: translateX(4px); }
+}
+@keyframes access-intro {
+  from { opacity: 0; transform: perspective(1000px) translateY(15px) rotateX(-5deg) scale(.98); }
+  to { opacity: 1; transform: perspective(1000px) translateY(0) rotateX(0) scale(1); }
+}
+@keyframes access-sweep {
+  from { transform: rotate(-28deg); opacity: 0; }
+  42% { opacity: 1; }
+  to { transform: rotate(65deg); opacity: .74; }
+}
+@media (max-width: 760px) {
+  .access-stage { min-height: 0; grid-template-columns: 1fr; margin-top: 10px; }
+  .access-intro { gap: 26px; padding: 24px; border-inline-end: 0; border-bottom: 1px solid #41605777; }
+  .access-copy h1 { font-size: clamp(2.4rem, 9vw, 3.75rem); }
+  .access-copy p { margin-top: 11px; }
+  .scope { inset: -6% -20% -35% 23%; }
+  .access-form-side { padding: 21px 17px 25px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .access-intro *, .access-form-side, .access-error { animation: none; }
+  .access-form-side .login-card, .access-arrow, .login-submit:hover .access-arrow { transform: none; transition: none; }
+}
