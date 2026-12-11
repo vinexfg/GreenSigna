@@ -4,6 +4,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from .forms import MonitorForm
@@ -111,13 +112,25 @@ def monitor_detail(request, pk: int):
     )
 
 
+def _safe_redirect(request, fallback: str = 'dashboard'):
+    """Redireciona apenas para rotas internas seguras do mesmo host."""
+    next_url = request.POST.get('next')
+    if next_url and url_has_allowed_host_and_scheme(
+        next_url,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return redirect(next_url)
+    return redirect(fallback)
+
+
 @login_required
 @require_POST
 def monitor_pause(request, pk: int):
     monitor = get_object_or_404(Monitor, pk=pk)
     pause_monitor(monitor)
     messages.info(request, f'Monitor "{monitor.name}" pausado.')
-    return redirect(request.POST.get('next') or 'dashboard')
+    return _safe_redirect(request)
 
 
 @login_required
@@ -126,7 +139,7 @@ def monitor_resume(request, pk: int):
     monitor = get_object_or_404(Monitor, pk=pk)
     resume_monitor(monitor)
     messages.success(request, f'Monitor "{monitor.name}" retomado e aguardando checagem.')
-    return redirect(request.POST.get('next') or 'dashboard')
+    return _safe_redirect(request)
 
 
 @login_required
@@ -144,7 +157,7 @@ def monitor_check_now(request, pk: int):
             request,
             f'Verificação manual de "{monitor.name}" enfileirada para o worker.',
         )
-    return redirect(request.POST.get('next') or 'dashboard')
+    return _safe_redirect(request)
 
 
 @login_required

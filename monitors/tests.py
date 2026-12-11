@@ -233,3 +233,20 @@ class DashboardAuthAndViewsTests(TestCase):
         resp_detail = self.client.get(reverse('monitor_detail', args=[self.monitor.pk]))
         self.assertEqual(resp_detail.status_code, 200)
         self.assertContains(resp_detail, 'Gráfico de Latência')
+
+    def test_safe_redirect_blocks_external_next_url(self):
+        self.client.login(username='admin', password='secret123')
+        resp_ext = self.client.post(
+            reverse('monitor_pause', args=[self.monitor.pk]),
+            {'next': 'https://evil.example.com/phish'},
+        )
+        self.assertEqual(resp_ext.status_code, 302)
+        self.assertEqual(resp_ext.url, reverse('dashboard'))
+
+        detail_url = reverse('monitor_detail', args=[self.monitor.pk])
+        resp_int = self.client.post(
+            reverse('monitor_resume', args=[self.monitor.pk]),
+            {'next': detail_url},
+        )
+        self.assertEqual(resp_int.status_code, 302)
+        self.assertEqual(resp_int.url, detail_url)
