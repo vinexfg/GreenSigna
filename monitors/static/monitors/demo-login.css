@@ -119,8 +119,7 @@
 [data-auto-submit] .access-submit { display: none; }
 .access-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .access-status { color: #d4b6af; text-align: center; font-size: .82rem; }
-form[data-auto-submit] { margin-top: 52px; }
-[data-auto-submit] + .access-status { min-height: 1.4em; margin-top: 55px; }
+[data-auto-submit] + .access-status { min-height: 1.4em; margin-top: 21px; }
 
 .access-pin-slots span:nth-child(1) { --gather: calc(1.5 * var(--step)); --stack-x: -11px; --stack-y: 8px; }
 .access-pin-slots span:nth-child(2) { --gather: calc(.5 * var(--step)); --orbit-x: 32px; --tilt: 33deg; --stack-x: 10px; --stack-y: 8px; --delay: 28ms; }
