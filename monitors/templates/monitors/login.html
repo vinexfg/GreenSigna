@@ -6,6 +6,8 @@
 <script src="{% static 'monitors/login.js' %}" defer></script>
 {% endblock %}
 
+{% block background %}{% include "monitors/signal-field.html" with scene="access" only %}{% endblock %}
+
 {% block content %}
 <div class="access-stage">
   <section class="access-intro" aria-labelledby="access-title">
@@ -16,13 +18,6 @@
     <div class="access-copy">
       <h1 id="access-title">Seus serviços,<br>sob controle.</h1>
       <p>Acompanhe disponibilidade, latência e incidentes de sites e APIs.</p>
-    </div>
-    <div class="scope" aria-hidden="true">
-      <span class="scope-grid"></span>
-      <span class="scope-sweep"></span>
-      <span class="scope-core"></span>
-      <span class="scope-point scope-point-a"></span>
-      <span class="scope-point scope-point-b"></span>
     </div>
   </section>
 

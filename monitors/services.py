@@ -1,11 +1,12 @@
 import time
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 import requests
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Q, Value
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from .models import CheckResult, Incident, Monitor
@@ -163,7 +164,7 @@ def execute_monitor_check(monitor_id: int) -> CheckResult | None:
 
     try:
         monitor = Monitor.objects.get(pk=monitor_id)
-        is_manual = monitor.manual_check_requested_at is not None
+        manual_request = monitor.manual_check_requested_at
         outcome = perform_http_check(monitor)
         now = timezone.now()
 
@@ -177,12 +178,13 @@ def execute_monitor_check(monitor_id: int) -> CheckResult | None:
                 response_time_ms=outcome.response_time_ms,
                 failure_reason=outcome.failure_reason,
                 is_slow=outcome.is_slow,
-                is_manual=is_manual,
+                is_manual=manual_request is not None,
             )
 
             monitor.last_checked_at = now
             monitor.next_check_at = now + timedelta(seconds=monitor.check_interval_seconds)
-            monitor.manual_check_requested_at = None
+            if monitor.manual_check_requested_at == manual_request:
+                monitor.manual_check_requested_at = None
             monitor.last_response_time_ms = outcome.response_time_ms
             monitor.last_status_code = outcome.status_code
 
@@ -253,7 +255,15 @@ def resume_monitor(monitor: Monitor) -> None:
     monitor.save(update_fields=['is_paused', 'consecutive_failures', 'status', 'next_check_at', 'updated_at'])
 
 
-def request_manual_check(monitor: Monitor) -> None:
+@transaction.atomic
+def request_manual_check(monitor: Monitor) -> datetime | None:
     """Enfileira uma verificação manual para ser executada pelo processo worker."""
-    monitor.manual_check_requested_at = timezone.now()
-    monitor.save(update_fields=['manual_check_requested_at', 'updated_at'])
+    now = timezone.now()
+    updated = Monitor.objects.filter(pk=monitor.pk, is_paused=False).update(
+        manual_check_requested_at=Coalesce('manual_check_requested_at', Value(now)),
+        updated_at=now,
+    )
+    if not updated:
+        return None
+    monitor.refresh_from_db(fields=['manual_check_requested_at'])
+    return monitor.manual_check_requested_at

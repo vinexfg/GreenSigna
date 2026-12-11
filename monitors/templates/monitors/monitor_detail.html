@@ -3,6 +3,7 @@
 {% block title %}{{ monitor.name }} — Green Signal{% endblock %}
 {% block extra_head %}
 <script src="{% static 'monitors/latency.js' %}" defer></script>
+<script src="{% static 'monitors/manual-check.js' %}" defer></script>
 {% endblock %}
 
 {% block content %}
@@ -22,10 +23,10 @@
     </div>
 
     <div class="action-group">
-      <form method="post" action="{% url 'monitor_check_now' monitor.pk %}">
+      <form method="post" action="{% url 'monitor_check_now' monitor.pk %}" data-manual-check="{{ monitor.name }}">
         {% csrf_token %}
         <input type="hidden" name="next" value="{% url 'monitor_detail' monitor.pk %}">
-        <button class="btn btn-sm" type="submit" {% if monitor.is_paused %}disabled title="Retome o monitor antes de verificar"{% endif %}>Verificar agora</button>
+        <button class="btn btn-sm row-action row-action-check" type="submit" {% if monitor.is_paused %}disabled title="Retome o monitor antes de verificar"{% endif %}><span class="action-icon" aria-hidden="true"></span><span data-check-label>Verificar agora</span></button>
       </form>
       {% if monitor.is_paused %}
       <form method="post" action="{% url 'monitor_resume' monitor.pk %}">
@@ -145,3 +146,5 @@
   {% endif %}
 </section>
 {% endblock %}
+
+{% block notifications %}{% include "monitors/check-notifications.html" %}{% endblock %}

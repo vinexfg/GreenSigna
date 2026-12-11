@@ -145,6 +145,23 @@ class MonitorCheckAndIncidentTests(TestCase):
         self.assertIsNone(self.monitor.manual_check_requested_at)
         self.assertEqual(CheckResult.objects.filter(monitor=self.monitor, is_manual=True).count(), 1)
 
+    @patch('monitors.services.requests.get')
+    def test_manual_request_during_automatic_check_stays_in_queue(self, mock_get):
+        def request_while_running(*args, **kwargs):
+            request_manual_check(self.monitor)
+            return make_response(200)
+
+        mock_get.side_effect = request_while_running
+        self.assertFalse(execute_monitor_check(self.monitor.pk).is_manual)
+        self.monitor.refresh_from_db()
+        self.assertIsNotNone(self.monitor.manual_check_requested_at)
+
+        mock_get.side_effect = None
+        mock_get.return_value = make_response(200)
+        self.assertTrue(execute_monitor_check(self.monitor.pk).is_manual)
+        self.monitor.refresh_from_db()
+        self.assertIsNone(self.monitor.manual_check_requested_at)
+
     def test_pause_and_resume(self):
         pause_monitor(self.monitor)
         self.monitor.refresh_from_db()
@@ -223,6 +240,30 @@ class DashboardAuthAndViewsTests(TestCase):
         resp = self.client.get(reverse('dashboard'))
         self.assertEqual(resp.status_code, 302)
         self.assertIn('/entrar/', resp.url)
+
+    @patch('monitors.services.requests.get')
+    def test_manual_check_status_tracks_request_and_result(self, mock_get):
+        self.client.force_login(self.user)
+        url = reverse('monitor_check_now', args=[self.monitor.pk])
+        start = self.client.post(url, headers={'Accept': 'application/json'})
+        self.assertEqual(start.status_code, 202)
+        status_url = start.json()['status_url']
+        self.assertEqual(self.client.post(url, headers={'Accept': 'application/json'}).json()['status_url'], status_url)
+        self.assertEqual(self.client.get(status_url).json()['state'], 'queued')
+
+        def check_running(*args, **kwargs):
+            self.assertEqual(self.client.get(status_url).json()['state'], 'running')
+            return make_response(503)
+
+        mock_get.side_effect = check_running
+        execute_monitor_check(self.monitor.pk)
+        result = self.client.get(status_url).json()
+        self.assertEqual(result['state'], 'completed')
+        self.assertFalse(result['success'])
+        self.assertEqual(result['status_code'], 503)
+
+        self.client.logout()
+        self.assertEqual(self.client.get(status_url).status_code, 302)
 
     def test_authenticated_user_can_view_dashboard_and_detail(self):
         self.client.login(username='admin', password='secret123')

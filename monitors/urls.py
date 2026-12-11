@@ -10,5 +10,6 @@ urlpatterns = [
     path('monitores/<int:pk>/pausar/', views.monitor_pause, name='monitor_pause'),
     path('monitores/<int:pk>/retomar/', views.monitor_resume, name='monitor_resume'),
     path('monitores/<int:pk>/verificar/', views.monitor_check_now, name='monitor_check_now'),
+    path('monitores/<int:pk>/verificar/status/', views.monitor_check_status, name='monitor_check_status'),
     path('monitores/<int:pk>/excluir/', views.monitor_delete, name='monitor_delete'),
 ]

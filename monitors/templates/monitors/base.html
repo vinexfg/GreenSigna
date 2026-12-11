@@ -10,6 +10,7 @@
   {% block extra_head %}{% endblock %}
 </head>
 <body>
+  {% block background %}{% endblock %}
   <a class="skip-link" href="#conteudo">Ir para o conteúdo</a>
   {% if user.is_authenticated %}
   <header class="topbar">
@@ -43,5 +44,6 @@
     {% endif %}
     {% block content %}{% endblock %}
   </main>
+  {% block notifications %}{% endblock %}
 </body>
 </html>

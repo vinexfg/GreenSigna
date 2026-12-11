@@ -1,14 +1,19 @@
 import json
+from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from django.utils.http import url_has_allowed_host_and_scheme
-from django.views.decorators.http import require_POST
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_GET, require_POST
 
 from .forms import MonitorForm
-from .models import Incident, Monitor
+from .models import CheckResult, Incident, Monitor
 from .services import pause_monitor, request_manual_check, resume_monitor
 
 
@@ -27,6 +32,57 @@ def dashboard(request):
         'open_incidents': open_incidents.count(),
     }
 
+    active_count = counts['total'] - counts['paused']
+    if counts['down'] > 0:
+        n = counts['down']
+        overall_health = {
+            'tone': 'tone-red',
+            'label': f"{n} {'serviço indisponível' if n == 1 else 'serviços indisponíveis'}",
+        }
+    elif counts['slow'] > 0:
+        n = counts['slow']
+        overall_health = {
+            'tone': 'tone-amber',
+            'label': f"{n} {'serviço lento' if n == 1 else 'serviços lentos'}",
+        }
+    elif active_count > 0 and counts['operational'] == active_count:
+        overall_health = {'tone': 'tone-green', 'label': 'Todos os sistemas operacionais'}
+    else:
+        overall_health = {
+            'tone': 'tone-blue',
+            'label': f"{counts['operational']} de {counts['total']} serviços operacionais",
+        }
+
+    all_recent_checks = []
+    for m in monitors:
+        recent = list(reversed(list(m.checks.all()[:30])))
+        m.recent_ticks = recent
+        if recent:
+            ok_count = sum(1 for c in recent if c.success)
+            pct = round((ok_count / len(recent)) * 100)
+            m.uptime_pct_display = f'{pct}%'
+        else:
+            m.uptime_pct_display = '—'
+        all_recent_checks.extend(recent)
+
+    checks_analyzed_count = len(all_recent_checks)
+    if checks_analyzed_count > 0:
+        ok_total = sum(1 for c in all_recent_checks if c.success)
+        availability_pct = round((ok_total / checks_analyzed_count) * 100)
+        availability_display = f'{availability_pct}%'
+        gauge_circumference = 326.73
+        gauge_offset = round(gauge_circumference * (1 - availability_pct / 100), 2)
+        latencies = [c.response_time_ms for c in all_recent_checks if c.response_time_ms is not None]
+        avg_latency_ms = round(sum(latencies) / len(latencies)) if latencies else None
+    else:
+        availability_display = '—'
+        gauge_circumference = 326.73
+        gauge_offset = gauge_circumference
+        avg_latency_ms = None
+
+    recent_activity = list(CheckResult.objects.select_related('monitor')[:8])
+    recent_incidents = list(Incident.objects.select_related('monitor')[:4])
+
     return render(
         request,
         'monitors/dashboard.html',
@@ -34,6 +90,15 @@ def dashboard(request):
             'monitors': monitors,
             'open_incidents': open_incidents,
             'counts': counts,
+            'active_count': active_count,
+            'overall_health': overall_health,
+            'availability_display': availability_display,
+            'gauge_circumference': gauge_circumference,
+            'gauge_offset': gauge_offset,
+            'avg_latency_ms': avg_latency_ms,
+            'checks_analyzed_count': checks_analyzed_count,
+            'recent_activity': recent_activity,
+            'recent_incidents': recent_incidents,
         },
     )
 
@@ -146,18 +211,55 @@ def monitor_resume(request, pk: int):
 @require_POST
 def monitor_check_now(request, pk: int):
     monitor = get_object_or_404(Monitor, pk=pk)
-    if monitor.is_paused:
-        messages.warning(
-            request,
-            f'O monitor "{monitor.name}" está pausado. Retome-o antes de verificar.',
-        )
+    queued_at = request_manual_check(monitor)
+    if queued_at is None:
+        message = f'O monitor "{monitor.name}" está pausado. Retome-o antes de verificar.'
+        if request.headers.get('Accept') == 'application/json':
+            return JsonResponse({'message': message}, status=409)
+        messages.warning(request, message)
     else:
-        request_manual_check(monitor)
+        if request.headers.get('Accept') == 'application/json':
+            status_path = reverse('monitor_check_status', args=[pk])
+            query = urlencode({'requested_at': queued_at.isoformat()})
+            return JsonResponse({
+                'status_url': f'{status_path}?{query}',
+                'timeout_seconds': monitor.timeout_seconds,
+            }, status=202)
         messages.success(
             request,
             f'Verificação manual de "{monitor.name}" enfileirada para o worker.',
         )
     return _safe_redirect(request)
+
+
+@login_required
+@require_GET
+@never_cache
+def monitor_check_status(request, pk: int):
+    monitor = get_object_or_404(Monitor, pk=pk)
+    try:
+        requested_at = parse_datetime(request.GET.get('requested_at', ''))
+    except ValueError:
+        requested_at = None
+    if requested_at is None or timezone.is_naive(requested_at):
+        return JsonResponse({'message': 'Horário da solicitação inválido.'}, status=400)
+
+    if monitor.manual_check_requested_at == requested_at:
+        started_at = monitor.checking_started_at
+        state = 'running' if started_at and started_at >= requested_at else 'queued'
+        return JsonResponse({'state': state})
+
+    result = monitor.checks.filter(is_manual=True, checked_at__gte=requested_at).order_by('checked_at', 'pk').first()
+    if result is None:
+        return JsonResponse({'state': 'cancelled'})
+    return JsonResponse({
+        'state': 'completed',
+        'success': result.success,
+        'slow': result.is_slow,
+        'status_code': result.status_code,
+        'response_time_ms': result.response_time_ms,
+        'failure_reason': result.failure_reason,
+    })
 
 
 @login_required

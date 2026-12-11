@@ -1,0 +1,11 @@
+<div id="check-notifications" class="check-notifications"></div>
+<template id="check-notification-template">
+  <div class="check-notification" data-state="pending">
+    <span class="check-spinner" aria-hidden="true"></span>
+    <div class="check-notification-copy" role="status" aria-atomic="true">
+      <strong data-check-title></strong>
+      <p data-check-message></p>
+    </div>
+    <button class="btn btn-sm row-action check-notification-close" type="button" aria-label="Fechar aviso de verificação" hidden>×</button>
+  </div>
+</template>

@@ -6,8 +6,17 @@
 
   const entranceKey = "gs_dashboard_entrance";
   const refreshKey = "gs_auto_refresh";
-  const regions = ["dashboard-kpis", "dashboard-incidents", "dashboard-monitors"];
+  const regions = [
+    "dashboard-hero-status",
+    "dashboard-hero-gauge",
+    "dashboard-kpis",
+    "dashboard-incidents",
+    "dashboard-monitors",
+    "dashboard-activity",
+    "dashboard-recent-incidents",
+  ];
   let refreshing = false;
+  let refreshAfterCheck = false;
   let pointerRegion = null;
 
   try {
@@ -47,8 +56,8 @@
     return copy.innerHTML;
   }
 
-  async function refresh() {
-    if (refreshing || !toggle.checked || document.hidden) return;
+  async function refresh(requested = false) {
+    if (refreshing || (!requested && !toggle.checked) || document.hidden) return;
     refreshing = true;
     try {
       const response = await fetch(location.href, {
@@ -57,7 +66,7 @@
       if (!response.ok || response.redirected) throw new Error("Painel indisponível");
       const updated = new DOMParser().parseFromString(await response.text(), "text/html");
       if (!updated.getElementById("dashboard")) throw new Error("Resposta sem o painel");
-      if (!toggle.checked || document.hidden) return;
+      if ((!requested && !toggle.checked) || document.hidden) return;
 
       const top = window.scrollY;
       const left = window.scrollX;
@@ -66,6 +75,7 @@
         const current = document.getElementById(id);
         const next = updated.getElementById(id);
         if (!current || !next || current === pointerRegion || current.contains(document.activeElement)) continue;
+        if (current.querySelector('[data-check-active]')) continue;
         if (signature(current) === signature(next)) continue;
         current.replaceChildren(...next.childNodes);
         changed = true;
@@ -79,8 +89,16 @@
       }
     } finally {
       refreshing = false;
+      if (refreshAfterCheck) {
+        refreshAfterCheck = false;
+        void refresh(true);
+      }
     }
   }
 
+  document.addEventListener("manual-check-finished", () => {
+    if (refreshing) refreshAfterCheck = true;
+    else void refresh(true);
+  });
   setInterval(() => { void refresh(); }, 5000);
 })();
