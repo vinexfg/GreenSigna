@@ -878,8 +878,7 @@ tbody tr:last-child td { border-bottom: 0; }
 
 /* Barra superior flutuante em vidro */
 .glass-topbar {
-  position: sticky;
-  top: 14px;
+  position: relative;
   z-index: 25;
   width: min(100% - 40px, 1340px);
   margin: 14px auto 0;
@@ -1102,6 +1101,11 @@ tbody tr:last-child td { border-bottom: 0; }
 .glassy-body .kpi-card:nth-child(6) { animation-delay: .33s; }
 .glassy-body .monitor-card-3d { animation: gs-materialize .7s var(--ease) .38s both; }
 .glassy-body .aside-card { animation: gs-materialize .7s var(--ease) .46s both; }
+
+.incident-table td:not(.row-wide),
+.incident-table th:not(:last-child) {
+  white-space: nowrap;
+}
 
 @media (max-width: 820px) {
   .glass-main { padding-left: 0; padding-bottom: 84px; }

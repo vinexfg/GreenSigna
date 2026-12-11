@@ -1,5 +1,8 @@
-{% load static %}
-<div class="glassy-backdrop" aria-hidden="true">
-  <img class="glassy-wallpaper" src="{% static 'monitors/glassy-bg.jpg' %}" alt="">
-  <div class="glassy-dim"></div>
+<div class="signal-field signal-field--{{ scene|default:'dashboard' }}" aria-hidden="true">
+  <div class="signal-floor"></div>
+  <div class="signal-array">
+    <span class="signal-ring"></span>
+    <span class="signal-ring"></span>
+    <span class="signal-ring"></span>
+  </div>
 </div>
