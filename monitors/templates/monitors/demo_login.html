@@ -1,0 +1,38 @@
+{% extends "monitors/base.html" %}
+{% load static %}
+{% block title %}Entrar — Green Signal{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'monitors/demo-login.css' %}">
+<script src="{% static 'monitors/demo-login.js' %}" defer></script>
+{% endblock %}
+
+{% block background %}<div class="access-backdrop" aria-hidden="true"></div>{% endblock %}
+
+{% block content %}
+<div class="access-stage">
+  <section id="access-card" class="access-card" aria-labelledby="login-title">
+    <div class="brand access-brand">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span>Green <strong>Signal</strong></span>
+    </div>
+    <h1 id="login-title">Entrar no painel</h1>
+    <p class="access-description" id="access-hint">Digite ou cole os quatro dígitos do seu código de acesso.</p>
+
+    {% if form.errors %}
+    <div id="access-error" class="alert alert-error access-error" role="alert">Código inválido. Tente novamente.</div>
+    {% endif %}
+
+    <form id="access-form" method="post">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ next }}">
+      <div class="field access-pin">
+        <label class="access-label" for="id_password">Código de acesso</label>
+        <input type="password" name="password" id="id_password" inputmode="numeric" autocomplete="current-password" pattern="[0-9]{4}" maxlength="4" required aria-describedby="access-hint{% if form.errors %} access-error{% endif %}"{% if form.errors %} aria-invalid="true"{% endif %}>
+        <div class="access-pin-slots" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+      </div>
+      <button type="submit" class="btn access-submit">Entrar</button>
+    </form>
+    <p class="access-status" role="status"></p>
+  </section>
+</div>
+{% endblock %}
