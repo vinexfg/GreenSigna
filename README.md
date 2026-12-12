@@ -35,6 +35,12 @@ py -m venv .venv
 
 ---
 
+## Atalho para ligar tudo (Windows)
+
+Clique duas vezes em **`apresentar.bat`**. Ele abre três janelas (painel, worker e API de demo) e o navegador em <http://127.0.0.1:8000/entrar/>. Feche as três janelas para encerrar.
+
+---
+
 ## Executando o projeto (3 terminais no PowerShell)
 
 ### Terminal 1 — Servidor Web (Painel)
