@@ -1,34 +1,47 @@
+import csv
 import json
+from datetime import timedelta
 from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.text import slugify
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
 from .forms import MonitorForm
 from .models import CheckResult, Incident, Monitor
+from .notifications import canais_configurados
 from .services import pause_monitor, request_manual_check, resume_monitor
 
 
 @login_required
 def dashboard(request):
-    monitors = list(Monitor.objects.all())
+    todos = list(Monitor.objects.all())
+    busca = (request.GET.get('q') or '').strip()
+    if busca:
+        termo = busca.casefold()
+        monitors = [
+            m for m in todos if termo in m.name.casefold() or termo in m.url.casefold()
+        ]
+    else:
+        monitors = todos
+
     open_incidents = Incident.objects.filter(ended_at__isnull=True).select_related('monitor')
 
     counts = {
-        'total': len(monitors),
-        'operational': sum(1 for m in monitors if m.status == Monitor.Status.OPERATIONAL),
-        'slow': sum(1 for m in monitors if m.status == Monitor.Status.SLOW),
-        'down': sum(1 for m in monitors if m.status == Monitor.Status.DOWN),
-        'paused': sum(1 for m in monitors if m.status == Monitor.Status.PAUSED),
-        'pending': sum(1 for m in monitors if m.status == Monitor.Status.PENDING),
+        'total': len(todos),
+        'operational': sum(1 for m in todos if m.status == Monitor.Status.OPERATIONAL),
+        'slow': sum(1 for m in todos if m.status == Monitor.Status.SLOW),
+        'down': sum(1 for m in todos if m.status == Monitor.Status.DOWN),
+        'paused': sum(1 for m in todos if m.status == Monitor.Status.PAUSED),
+        'pending': sum(1 for m in todos if m.status == Monitor.Status.PENDING),
         'open_incidents': open_incidents.count(),
     }
 
@@ -54,7 +67,7 @@ def dashboard(request):
         }
 
     all_recent_checks = []
-    for m in monitors:
+    for m in todos:
         recent = list(reversed(list(m.checks.all()[:30])))
         m.recent_ticks = recent
         if recent:
@@ -103,6 +116,7 @@ def dashboard(request):
         'monitors/dashboard.html',
         {
             'monitors': monitors,
+            'busca': busca,
             'open_incidents': open_incidents,
             'counts': counts,
             'active_count': active_count,
@@ -163,14 +177,35 @@ def monitor_edit(request, pk: int):
     )
 
 
+PERIODOS_DETALHE = {
+    '1h': ('1 hora', timedelta(hours=1)),
+    '24h': ('24 horas', timedelta(hours=24)),
+    '7d': ('7 dias', timedelta(days=7)),
+}
+MAX_PONTOS_GRAFICO = 60
+
+
 @login_required
 def monitor_detail(request, pk: int):
     monitor = get_object_or_404(Monitor, pk=pk)
     checks = list(monitor.checks.all()[:50])
     incidents = list(monitor.incidents.all()[:30])
 
-    # Dados do gráfico em ordem cronológica (últimas 30 checagens)
-    chart_checks = list(reversed(checks[:30]))
+    periodo = request.GET.get('periodo', '24h')
+    if periodo not in PERIODOS_DETALHE:
+        periodo = '24h'
+    periodo_rotulo, janela = PERIODOS_DETALHE[periodo]
+
+    # Série do gráfico dentro do período escolhido, em ordem cronológica.
+    desde = timezone.now() - janela
+    no_periodo = list(
+        monitor.checks.filter(checked_at__gte=desde).order_by('-checked_at', '-pk')[:600]
+    )
+    no_periodo.reverse()
+    if len(no_periodo) > MAX_PONTOS_GRAFICO:
+        passo = len(no_periodo) / MAX_PONTOS_GRAFICO
+        no_periodo = [no_periodo[int(i * passo)] for i in range(MAX_PONTOS_GRAFICO)]
+
     chart_points = [
         {
             'label': timezone.localtime(c.checked_at).strftime('%H:%M:%S'),
@@ -178,7 +213,7 @@ def monitor_detail(request, pk: int):
             'success': c.success,
             'is_slow': c.is_slow,
         }
-        for c in chart_checks
+        for c in no_periodo
     ]
 
     return render(
@@ -189,8 +224,46 @@ def monitor_detail(request, pk: int):
             'checks': checks,
             'incidents': incidents,
             'chart_points_json': json.dumps(chart_points),
+            'chart_count': len(chart_points),
+            'periodo': periodo,
+            'periodo_rotulo': periodo_rotulo,
+            'periodo_opcoes': [(chave, dados[0]) for chave, dados in PERIODOS_DETALHE.items()],
         },
     )
+
+
+@login_required
+@require_GET
+def monitor_checks_csv(request, pk: int):
+    """Baixa o histórico de checagens do monitor em CSV (abre no Excel)."""
+    monitor = get_object_or_404(Monitor, pk=pk)
+    nome_arquivo = slugify(monitor.name) or f'monitor-{monitor.pk}'
+
+    resposta = HttpResponse(content_type='text/csv; charset=utf-8')
+    resposta['Content-Disposition'] = (
+        f'attachment; filename="checagens-{nome_arquivo}.csv"'
+    )
+    resposta.write('\ufeff')  # ajuda o Excel a ler os acentos
+
+    escritor = csv.writer(resposta, delimiter=';')
+    escritor.writerow(['Monitor', 'Horario', 'Resultado', 'HTTP', 'Duracao (ms)', 'Origem', 'Motivo da falha'])
+    for check in monitor.checks.order_by('-checked_at', '-pk'):
+        if not check.success:
+            resultado = 'Falha'
+        elif check.is_slow:
+            resultado = 'Lento'
+        else:
+            resultado = 'OK'
+        escritor.writerow([
+            monitor.name,
+            timezone.localtime(check.checked_at).strftime('%d/%m/%Y %H:%M:%S'),
+            resultado,
+            check.status_code if check.status_code is not None else '',
+            check.response_time_ms if check.response_time_ms is not None else '',
+            'Manual' if check.is_manual else 'Automatica',
+            check.failure_reason,
+        ])
+    return resposta
 
 
 @login_required
@@ -202,7 +275,11 @@ def settings_view(request):
         user.save(update_fields=['first_name', 'last_name'])
         messages.success(request, 'Perfil atualizado.')
         return redirect('settings')
-    return render(request, 'monitors/settings.html')
+    return render(
+        request,
+        'monitors/settings.html',
+        {'canais': canais_configurados()},
+    )
 
 
 def _safe_redirect(request, fallback: str = 'dashboard'):

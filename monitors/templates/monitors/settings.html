@@ -45,6 +45,34 @@
     </form>
   </section>
 
+  <section class="d1-card d1-panel" aria-labelledby="alerts-title">
+    <div class="d1-panel-head">
+      <div>
+        <h2 class="d1-panel-title" id="alerts-title">Avisos</h2>
+        <p class="d1-panel-sub">Quando um monitor cai, o painel abre um incidente e os canais abaixo recebem o aviso.</p>
+      </div>
+    </div>
+    <ul class="d1-canais">
+      <li>
+        <span class="d1-row-dot {% if not canais.email %}is-off{% endif %}" aria-hidden="true"></span>
+        E-mail
+        <span class="d1-tag">{% if canais.email %}configurado{% else %}não configurado{% endif %}</span>
+      </li>
+      <li>
+        <span class="d1-row-dot {% if not canais.telegram %}is-off{% endif %}" aria-hidden="true"></span>
+        Telegram
+        <span class="d1-tag">{% if canais.telegram %}configurado{% else %}não configurado{% endif %}</span>
+      </li>
+    </ul>
+    {% if not canais.email or not canais.telegram %}
+    <p class="d1-help" style="margin-top:12px">
+      Para ativar, coloque no arquivo <code>.env</code> e reinicie o servidor:
+      <code>ALERT_EMAIL_TO</code> para e-mail, ou <code>TELEGRAM_BOT_TOKEN</code> com
+      <code>TELEGRAM_CHAT_ID</code> para Telegram. Veja o <code>.env.example</code>.
+    </p>
+    {% endif %}
+  </section>
+
   <section class="d1-card d1-panel" aria-labelledby="account-title">
     <div class="d1-panel-head">
       <h2 class="d1-panel-title" id="account-title">Sessão</h2>

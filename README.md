@@ -10,6 +10,8 @@ Monitor de disponibilidade e latência de sites e APIs desenvolvido com **Python
 - **Status e incidentes**: estados *Aguardando primeira checagem*, *Operacional*, *Lento*, *Indisponível* e *Pausado*. Na 1ª falha, o resultado aparece no painel; na 2ª falha consecutiva, um único incidente é aberto; na primeira resposta válida, o incidente é encerrado com duração registrada (marcando *Lento* se ultrapassar o limite de latência).
 - **Dashboard e histórico**: visão geral com KPIs, incidentes abertos, tela de detalhes com gráfico de latência em SVG, histórico de checagens e histórico de incidentes.
 - **Demo local sem dependências externas**: serviço HTTP local com modos `normal`, `lento` e `indisponivel` (HTTP 503).
+- **Avisos de incidente**: quando um monitor cai e quando volta, o Green Signal envia aviso por e-mail e/ou Telegram, se um canal estiver configurado.
+- **Filtros do painel**: busca de monitor por nome ou URL, gráfico do detalhe por período (1 hora, 24 horas ou 7 dias) e botão **Baixar CSV** com o histórico de checagens.
 
 ---
 
@@ -93,9 +95,67 @@ Com o servidor do seu ERP rodando localmente, clique em **+ Cadastrar Monitor** 
 
 ---
 
+## Avisos de incidente (opcional)
+
+As checagens funcionam sem nenhum aviso configurado. Para receber aviso quando um monitor cai e quando volta:
+
+1. Copie `.env.example` para `.env` na raiz do projeto.
+2. Preencha um dos canais:
+   - **E-mail**: `ALERT_EMAIL_TO` e os dados de SMTP (`DJANGO_EMAIL_HOST`, `DJANGO_EMAIL_PORT`, `DJANGO_EMAIL_HOST_USER`, `DJANGO_EMAIL_HOST_PASSWORD`). Sem `DJANGO_EMAIL_HOST`, o e-mail só aparece no terminal.
+   - **Telegram**: `TELEGRAM_BOT_TOKEN` (crie o bot no `@BotFather`) e `TELEGRAM_CHAT_ID`.
+3. Reinicie o servidor e o worker.
+
+A tela **Configurações** mostra qual canal está configurado. Um canal com erro não impede o outro, e a checagem do monitor nunca falha por causa do aviso.
+
+---
+
+## Configuração por variáveis de ambiente
+
+O projeto lê o arquivo `.env` da raiz (veja `.env.example`). As variáveis principais:
+
+| Variável | Para que serve |
+| --- | --- |
+| `DJANGO_DEBUG` | `1` no seu computador, `0` em produção |
+| `DJANGO_SECRET_KEY` | Chave do Django. Obrigatória quando `DJANGO_DEBUG=0` |
+| `DJANGO_ALLOWED_HOSTS` | Domínios aceitos, separados por vírgula |
+| `DJANGO_CSRF_TRUSTED_ORIGINS` | Endereço completo do site em HTTPS |
+| `DJANGO_SECURE_SSL_REDIRECT` e `DJANGO_SECURE_COOKIES` | Ligue só quando o site estiver em HTTPS |
+| `DJANGO_DB_PATH` | Caminho do banco. Vazio usa `db.sqlite3` |
+| `ALERT_EMAIL_TO`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Canais de aviso |
+
+---
+
+## Publicar em produção
+
+```bash
+# 1. Configuração
+#    No painel do servidor defina DJANGO_DEBUG=0, DJANGO_SECRET_KEY e
+#    DJANGO_ALLOWED_HOSTS. O arquivo .env também serve.
+
+# 2. Dependências e banco
+pip install -r requirements.txt
+python manage.py migrate
+
+# 3. Arquivos estáticos (CSS e JS)
+python manage.py collectstatic --noinput
+
+# 4. Servidor web
+python manage.py createsuperuser   # ou use o usuário já criado
+gunicorn config.wsgi:application --bind 0.0.0.0:8000
+
+# 5. Worker de checagens (outro processo)
+python manage.py run_monitor_worker
+```
+
+Fora do `DEBUG`, os arquivos estáticos são servidos pelo **Whitenoise**, então não precisa de nginx só para o CSS.
+
+---
+
 ## Testes automatizados
 
 ```powershell
 cd D:\green-signal-monitor
 .\.venv\Scripts\python.exe manage.py test
 ```
+
+Os testes cobrem as checagens HTTP, o ciclo de incidentes, as ações do painel (pausar, retomar, verificar, excluir), a busca, o período do gráfico, o CSV e o envio de avisos.

@@ -41,6 +41,7 @@
     </form>
     {% endif %}
     <a class="d1-btn d1-btn-ghost" href="{% url 'monitor_edit' monitor.pk %}">Editar</a>
+    <a class="d1-btn d1-btn-ghost" href="{% url 'monitor_checks_csv' monitor.pk %}">Baixar CSV</a>
     <form method="post" action="{% url 'monitor_delete' monitor.pk %}" onsubmit="return confirm('Excluir este monitor e todo o histórico?');">
       {% csrf_token %}
       <button class="d1-btn d1-btn-danger" type="submit">Excluir</button>
@@ -75,15 +76,22 @@
     <div class="d1-panel-head">
       <div>
         <h2 class="d1-panel-title" id="latency-title">Latência das checagens</h2>
-        <p class="d1-panel-sub">Últimas 30 checagens.</p>
+        <p class="d1-panel-sub">Checagens das últimas {{ periodo_rotulo }} · {{ chart_count }} ponto{{ chart_count|pluralize }} no gráfico.</p>
       </div>
-      {% if checks %}
-      <ul class="d1-legend" aria-label="Legenda de latência">
-        <li><span class="d1-row-dot" aria-hidden="true"></span>Normal</li>
-        <li><span class="d1-row-dot is-slow" aria-hidden="true"></span>Lento</li>
-        <li><span class="d1-row-dot is-down" aria-hidden="true"></span>Falha</li>
-      </ul>
-      {% endif %}
+      <div class="d1-panel-tools">
+        {% if checks %}
+        <ul class="d1-legend" aria-label="Legenda de latência">
+          <li><span class="d1-row-dot" aria-hidden="true"></span>Normal</li>
+          <li><span class="d1-row-dot is-slow" aria-hidden="true"></span>Lento</li>
+          <li><span class="d1-row-dot is-down" aria-hidden="true"></span>Falha</li>
+        </ul>
+        {% endif %}
+        <div class="d1-period" role="group" aria-label="Período do gráfico">
+          {% for chave, rotulo in periodo_opcoes %}
+          <a class="d1-period-item{% if chave == periodo %} is-active{% endif %}" href="?periodo={{ chave }}"{% if chave == periodo %} aria-current="true"{% endif %}>{{ rotulo }}</a>
+          {% endfor %}
+        </div>
+      </div>
     </div>
     <div class="d1-chart-box" id="latency-chart-container" data-limit="{{ monitor.latency_threshold_ms }}">
       <p class="d1-panel-sub">Ainda não há checagens registradas para exibir o gráfico.</p>

@@ -10,6 +10,7 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from .models import CheckResult, Incident, Monitor
+from .notifications import aviso_incidente_aberto, aviso_incidente_resolvido
 
 
 @dataclass
@@ -199,6 +200,10 @@ def execute_monitor_check(monitor_id: int) -> CheckResult | None:
                         int((now - incident.started_at).total_seconds()),
                     )
                     incident.save(update_fields=['ended_at', 'duration_seconds'])
+                    # O aviso sai só depois que a transação grava o incidente.
+                    transaction.on_commit(
+                        lambda fechado=incident: aviso_incidente_resolvido(fechado)
+                    )
 
                 if not monitor.is_paused:
                     monitor.status = (
@@ -213,10 +218,13 @@ def execute_monitor_check(monitor_id: int) -> CheckResult | None:
                     if not monitor.is_paused:
                         monitor.status = Monitor.Status.DOWN
                     if not monitor.incidents.filter(ended_at__isnull=True).exists():
-                        Incident.objects.create(
+                        incident = Incident.objects.create(
                             monitor=monitor,
                             started_at=now,
                             reason=outcome.failure_reason,
+                        )
+                        transaction.on_commit(
+                            lambda aberto=incident: aviso_incidente_aberto(aberto)
                         )
 
             monitor.save(

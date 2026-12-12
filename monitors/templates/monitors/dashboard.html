@@ -173,7 +173,13 @@
       <section id="dashboard-monitors" class="d1-monitors" aria-labelledby="monitor-list">
         <div class="d1-section-head">
           <h2 id="monitor-list" class="d1-card-title">Monitores</h2>
-          <span class="d1-tag">{{ counts.total }} no total</span>
+          <form class="d1-search" method="get" action="{% url 'dashboard' %}" role="search">
+            <label class="d1-sr-only" for="monitor-search">Buscar monitor por nome ou URL</label>
+            <input id="monitor-search" type="search" name="q" value="{{ busca }}" placeholder="Buscar monitor">
+            <button class="d1-btn d1-btn-dark-solid" type="submit">Buscar</button>
+            {% if busca %}<a class="d1-search-clear" href="{% url 'dashboard' %}#dashboard-monitors">Limpar</a>{% endif %}
+            <span class="d1-tag">{% if busca %}{{ monitors|length }} de {{ counts.total }}{% else %}{{ counts.total }} no total{% endif %}</span>
+          </form>
         </div>
 
         {% if monitors %}
@@ -246,8 +252,13 @@
         </div>
         {% else %}
         <div class="d1-card d1-empty">
+          {% if busca %}
+          <p>Nenhum monitor encontrado para “{{ busca }}”.</p>
+          <a href="{% url 'dashboard' %}#dashboard-monitors">Limpar a busca</a>
+          {% else %}
           <p>Nenhum monitor cadastrado.</p>
           <a href="{% url 'monitor_create' %}">Cadastre o primeiro monitor</a>
+          {% endif %}
         </div>
         {% endif %}
       </section>

@@ -1,15 +1,18 @@
 import threading
+from datetime import timedelta
 from unittest.mock import MagicMock, patch
 
 import requests
 from django.contrib.auth.models import User
+from django.core import mail
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
 from demo_service import create_demo_server
 from monitors.models import CheckResult, Incident, Monitor
+from monitors.notifications import aviso_incidente_aberto, enviar_aviso
 from monitors.services import (
     claim_monitor_for_check,
     execute_monitor_check,
@@ -273,7 +276,7 @@ class DashboardAuthAndViewsTests(TestCase):
 
         resp_detail = self.client.get(reverse('monitor_detail', args=[self.monitor.pk]))
         self.assertEqual(resp_detail.status_code, 200)
-        self.assertContains(resp_detail, 'Gráfico de Latência')
+        self.assertContains(resp_detail, 'Latência das checagens')
 
     def test_safe_redirect_blocks_external_next_url(self):
         self.client.login(username='admin', password='secret123')
@@ -291,3 +294,183 @@ class DashboardAuthAndViewsTests(TestCase):
         )
         self.assertEqual(resp_int.status_code, 302)
         self.assertEqual(resp_int.url, detail_url)
+
+
+class AcoesDoPainelTests(TestCase):
+    """Cobre as ações que mudam dados e os recursos novos das telas."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username='admin',
+            password='secret123',
+            first_name='Vinicius',
+            last_name='Almeida',
+        )
+        self.monitor = Monitor.objects.create(
+            name='ERP Oficina',
+            url='http://127.0.0.1:9000/health',
+        )
+        self.outro = Monitor.objects.create(
+            name='API Demo Local',
+            url='http://127.0.0.1:8001/health',
+        )
+        self.client.force_login(self.user)
+
+    def test_pausar_retomar_e_excluir(self):
+        resp = self.client.post(reverse('monitor_pause', args=[self.monitor.pk]))
+        self.assertRedirects(resp, reverse('dashboard'))
+        self.monitor.refresh_from_db()
+        self.assertTrue(self.monitor.is_paused)
+
+        self.client.post(reverse('monitor_resume', args=[self.monitor.pk]))
+        self.monitor.refresh_from_db()
+        self.assertFalse(self.monitor.is_paused)
+
+        self.client.post(reverse('monitor_delete', args=[self.outro.pk]))
+        self.assertFalse(Monitor.objects.filter(pk=self.outro.pk).exists())
+
+    def test_verificar_agora_enfileira_checagem_manual(self):
+        self.client.post(reverse('monitor_check_now', args=[self.monitor.pk]))
+        self.monitor.refresh_from_db()
+        self.assertIsNotNone(self.monitor.manual_check_requested_at)
+
+    def test_excluir_so_aceita_post(self):
+        resp = self.client.get(reverse('monitor_delete', args=[self.monitor.pk]))
+        self.assertEqual(resp.status_code, 405)
+        self.assertTrue(Monitor.objects.filter(pk=self.monitor.pk).exists())
+
+    def test_busca_filtra_a_lista_de_monitores(self):
+        resp = self.client.get(reverse('dashboard'), {'q': 'erp'})
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'ERP Oficina')
+        self.assertNotContains(resp, 'API Demo Local')
+        self.assertEqual(resp.context['busca'], 'erp')
+        self.assertEqual(len(resp.context['monitors']), 1)
+
+    def test_busca_sem_resultado_mostra_aviso(self):
+        resp = self.client.get(reverse('dashboard'), {'q': 'inexistente'})
+        self.assertContains(resp, 'Nenhum monitor encontrado')
+
+    def test_periodo_do_grafico_muda_a_janela(self):
+        agora = timezone.now()
+        CheckResult.objects.create(monitor=self.monitor, checked_at=agora, success=True, response_time_ms=10)
+        CheckResult.objects.create(
+            monitor=self.monitor,
+            checked_at=agora - timedelta(hours=3),
+            success=True,
+            response_time_ms=20,
+        )
+
+        detalhe = reverse('monitor_detail', args=[self.monitor.pk])
+        resp_hora = self.client.get(detalhe, {'periodo': '1h'})
+        self.assertEqual(resp_hora.context['periodo'], '1h')
+        self.assertEqual(resp_hora.context['chart_count'], 1)
+
+        resp_semana = self.client.get(detalhe, {'periodo': '7d'})
+        self.assertEqual(resp_semana.context['chart_count'], 2)
+
+        resp_invalido = self.client.get(detalhe, {'periodo': 'qualquer'})
+        self.assertEqual(resp_invalido.context['periodo'], '24h')
+
+    def test_historico_csv(self):
+        CheckResult.objects.create(
+            monitor=self.monitor,
+            success=False,
+            status_code=503,
+            failure_reason='Código HTTP inesperado',
+        )
+        resp = self.client.get(reverse('monitor_checks_csv', args=[self.monitor.pk]))
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn('text/csv', resp['Content-Type'])
+        self.assertIn('attachment;', resp['Content-Disposition'])
+        conteudo = resp.content.decode('utf-8-sig')
+        self.assertIn('Monitor;Horario;Resultado', conteudo)
+        self.assertIn('ERP Oficina', conteudo)
+        self.assertIn('Falha', conteudo)
+        self.assertIn('Código HTTP inesperado', conteudo)
+
+    def test_csv_exige_login(self):
+        self.client.logout()
+        resp = self.client.get(reverse('monitor_checks_csv', args=[self.monitor.pk]))
+        self.assertEqual(resp.status_code, 302)
+
+    def test_salvar_perfil(self):
+        resp = self.client.post(
+            reverse('settings'),
+            {'first_name': '  Vinicius ', 'last_name': 'Almeida'},
+        )
+        self.assertRedirects(resp, reverse('settings'))
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.get_full_name(), 'Vinicius Almeida')
+
+    def test_configuracoes_mostra_os_canais_de_aviso(self):
+        with override_settings(ALERT_EMAIL_TO='', TELEGRAM_BOT_TOKEN='', TELEGRAM_CHAT_ID=''):
+            resp = self.client.get(reverse('settings'))
+        self.assertContains(resp, 'Avisos')
+        self.assertContains(resp, 'não configurado', count=2)
+
+    @patch('monitors.services.aviso_incidente_resolvido')
+    @patch('monitors.services.aviso_incidente_aberto')
+    @patch('monitors.services.requests.get')
+    def test_aviso_sai_ao_abrir_e_fechar_incidente(self, mock_get, mock_aberto, mock_resolvido):
+        mock_get.return_value = make_response(503)
+        with self.captureOnCommitCallbacks(execute=True):
+            execute_monitor_check(self.monitor.pk)
+        mock_aberto.assert_not_called()
+
+        with self.captureOnCommitCallbacks(execute=True):
+            execute_monitor_check(self.monitor.pk)
+        mock_aberto.assert_called_once()
+        self.assertEqual(mock_aberto.call_args[0][0].reason, 'Código HTTP inesperado: 503 (esperado 200)')
+
+        mock_get.return_value = make_response(200)
+        with self.captureOnCommitCallbacks(execute=True):
+            execute_monitor_check(self.monitor.pk)
+        mock_resolvido.assert_called_once()
+        self.assertIsNotNone(mock_resolvido.call_args[0][0].ended_at)
+
+
+class AvisosTests(TestCase):
+    """Testa o envio dos avisos sem depender de rede."""
+
+    def setUp(self):
+        self.monitor = Monitor.objects.create(
+            name='ERP Oficina',
+            url='http://127.0.0.1:9000/health',
+        )
+
+    @override_settings(ALERT_EMAIL_TO='', TELEGRAM_BOT_TOKEN='', TELEGRAM_CHAT_ID='')
+    def test_sem_canal_nao_envia_nada(self):
+        self.assertEqual(enviar_aviso('assunto', 'texto'), [])
+
+    @override_settings(
+        ALERT_EMAIL_TO='dono@example.com',
+        EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
+    )
+    def test_email_enviado_quando_configurado(self):
+        incident = Incident.objects.create(monitor=self.monitor, reason='HTTP 503')
+        self.assertEqual(aviso_incidente_aberto(incident), ['email'])
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn('ERP Oficina', mail.outbox[0].subject)
+        self.assertIn('HTTP 503', mail.outbox[0].body)
+
+    @override_settings(
+        ALERT_EMAIL_TO='',
+        TELEGRAM_BOT_TOKEN='123:abc',
+        TELEGRAM_CHAT_ID='42',
+    )
+    @patch('monitors.notifications.requests.post')
+    def test_telegram_enviado_quando_configurado(self, mock_post):
+        mock_post.return_value = MagicMock()
+        self.assertEqual(enviar_aviso('assunto', 'texto'), ['telegram'])
+        mock_post.assert_called_once()
+        self.assertIn('/sendMessage', mock_post.call_args[0][0])
+        self.assertEqual(mock_post.call_args[1]['json']['chat_id'], '42')
+
+    @override_settings(
+        ALERT_EMAIL_TO='dono@example.com',
+        EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
+    )
+    @patch('monitors.notifications._enviar_email', side_effect=Exception('smtp fora do ar'))
+    def test_falha_no_canal_nao_quebra_o_resto(self, mock_email):
+        self.assertEqual(enviar_aviso('assunto', 'texto'), [])

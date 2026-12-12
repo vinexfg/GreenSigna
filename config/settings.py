@@ -10,22 +10,61 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
+import os
 from pathlib import Path
 
-# Build paths inside the project like this: BASE_DIR / 'subdir'.
+from django.core.exceptions import ImproperlyConfigured
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
+def _carregar_env(arquivo: Path) -> None:
+    """Lê um .env simples (CHAVE=valor) sem depender de biblioteca externa."""
+    if not arquivo.exists():
+        return
+    for linha in arquivo.read_text(encoding='utf-8').splitlines():
+        linha = linha.strip()
+        if not linha or linha.startswith('#') or '=' not in linha:
+            continue
+        chave, valor = linha.split('=', 1)
+        os.environ.setdefault(chave.strip(), valor.strip().strip('"').strip("'"))
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-ikygi7an-seo_n(s#aozg%5785w+56xp(w64@_wm9n3jupx=s='
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+_carregar_env(BASE_DIR / '.env')
 
-ALLOWED_HOSTS = ['127.0.0.1', 'localhost']
+
+def env(nome: str, padrao: str = '') -> str:
+    return os.environ.get(nome, padrao).strip()
+
+
+def env_bool(nome: str, padrao: bool = False) -> bool:
+    valor = env(nome)
+    if not valor:
+        return padrao
+    return valor.lower() in {'1', 'true', 'sim', 'yes', 'on'}
+
+
+def env_list(nome: str, padrao: tuple[str, ...] = ()) -> list[str]:
+    valor = env(nome)
+    if not valor:
+        return list(padrao)
+    return [item.strip() for item in valor.split(',') if item.strip()]
+
+
+# Em produção defina DJANGO_DEBUG=0 no ambiente.
+DEBUG = env_bool('DJANGO_DEBUG', True)
+
+# Em produção a chave é obrigatória: defina DJANGO_SECRET_KEY no ambiente.
+SECRET_KEY = env('DJANGO_SECRET_KEY')
+if not SECRET_KEY:
+    if not DEBUG:
+        raise ImproperlyConfigured(
+            'Defina DJANGO_SECRET_KEY no ambiente para rodar com DJANGO_DEBUG=0.'
+        )
+    SECRET_KEY = 'django-insecure-ikygi7an-seo_n(s#aozg%5785w+56xp(w64@_wm9n3jupx=s='
+
+ALLOWED_HOSTS = env_list('DJANGO_ALLOWED_HOSTS', ['127.0.0.1', 'localhost'])
+CSRF_TRUSTED_ORIGINS = env_list('DJANGO_CSRF_TRUSTED_ORIGINS')
 
 
 # Application definition
@@ -42,6 +81,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -71,12 +111,11 @@ WSGI_APPLICATION = 'config.wsgi.application'
 
 
 # Database
-# https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        'NAME': env('DJANGO_DB_PATH') or (BASE_DIR / 'db.sqlite3'),
         'OPTIONS': {
             'timeout': 20,
             # O worker checa monitores em paralelo. Sem BEGIN IMMEDIATE, uma
@@ -88,7 +127,6 @@ DATABASES = {
 
 
 # Password validation
-# https://docs.djangoproject.com/en/5.2/ref/settings/#auth-password-validators
 
 AUTH_PASSWORD_VALIDATORS = [
     {
@@ -107,7 +145,6 @@ AUTH_PASSWORD_VALIDATORS = [
 
 
 # Internationalization
-# https://docs.djangoproject.com/en/5.2/topics/i18n/
 
 LANGUAGE_CODE = 'pt-br'
 
@@ -118,19 +155,59 @@ USE_I18N = True
 USE_TZ = True
 
 
-# Static files (CSS, JavaScript, Images)
-# https://docs.djangoproject.com/en/5.2/howto/static-files/
+# Static files
 
 STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+
+# Em DEBUG os arquivos saem direto da pasta da aplicação. Fora dele, o
+# Whitenoise serve a cópia gerada por "collectstatic".
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {
+        'BACKEND': (
+            'django.contrib.staticfiles.storage.StaticFilesStorage'
+            if DEBUG
+            else 'whitenoise.storage.CompressedStaticFilesStorage'
+        )
+    },
+}
 
 # Em DEBUG, o acesso local usa um código de 4 dígitos deste usuário.
-DEMO_LOGIN_USERNAME = 'demo'
+DEMO_LOGIN_USERNAME = env('DEMO_LOGIN_USERNAME', 'demo')
 
 LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'dashboard'
 LOGOUT_REDIRECT_URL = 'login'
 
+
+# E-mail (usado pelos avisos). Sem EMAIL_HOST, o Django só imprime no console.
+EMAIL_BACKEND = env(
+    'DJANGO_EMAIL_BACKEND',
+    'django.core.mail.backends.console.EmailBackend',
+)
+EMAIL_HOST = env('DJANGO_EMAIL_HOST')
+EMAIL_PORT = int(env('DJANGO_EMAIL_PORT', '587'))
+EMAIL_HOST_USER = env('DJANGO_EMAIL_HOST_USER')
+EMAIL_HOST_PASSWORD = env('DJANGO_EMAIL_HOST_PASSWORD')
+EMAIL_USE_TLS = env_bool('DJANGO_EMAIL_USE_TLS', True)
+DEFAULT_FROM_EMAIL = env('DJANGO_DEFAULT_FROM_EMAIL', 'Green Signal <avisos@localhost>')
+
+
+# Avisos de incidente. Sem nenhum canal preenchido, nada é enviado.
+ALERT_EMAIL_TO = env('ALERT_EMAIL_TO')
+TELEGRAM_BOT_TOKEN = env('TELEGRAM_BOT_TOKEN')
+TELEGRAM_CHAT_ID = env('TELEGRAM_CHAT_ID')
+
+
+# Segurança fora do DEBUG (ativado por variáveis, sem quebrar o uso local).
+SECURE_SSL_REDIRECT = env_bool('DJANGO_SECURE_SSL_REDIRECT', False)
+SESSION_COOKIE_SECURE = env_bool('DJANGO_SECURE_COOKIES', False)
+CSRF_COOKIE_SECURE = env_bool('DJANGO_SECURE_COOKIES', False)
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+SECURE_HSTS_SECONDS = int(env('DJANGO_SECURE_HSTS_SECONDS', '0'))
+
+
 # Default primary key field type
-# https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
