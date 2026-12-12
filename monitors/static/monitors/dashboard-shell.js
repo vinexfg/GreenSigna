@@ -39,6 +39,7 @@
   desenharRecorte();
   window.addEventListener("resize", desenharRecorte);
   window.addEventListener("load", desenharRecorte);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(desenharRecorte);
   if (sidebar && "ResizeObserver" in window) {
     new ResizeObserver(desenharRecorte).observe(sidebar);
   }
@@ -83,9 +84,13 @@
     return d;
   }
 
-  function desenharGrafico() {
+  let ultimoDesenho = "";
+
+  function desenharGrafico(forcar) {
     const pontos = lerPontos();
     if (!caixa || pontos.length < 2) return;
+    if (!forcar && caixa.dataset.points === ultimoDesenho) return;
+    ultimoDesenho = caixa.dataset.points || "";
 
     const largura = Math.max(caixa.clientWidth, 280);
     const altura = 210;
@@ -181,6 +186,6 @@
   }
 
   desenharGrafico();
-  window.addEventListener("resize", desenharGrafico);
-  document.addEventListener("dashboard-refreshed", desenharGrafico);
+  window.addEventListener("resize", () => desenharGrafico(true));
+  document.addEventListener("dashboard-refreshed", () => desenharGrafico(true));
 })();

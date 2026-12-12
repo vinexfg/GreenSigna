@@ -273,7 +273,37 @@
   border-radius: 22px;
   box-shadow: var(--d1-shadow);
   overflow: hidden;
+  transition: transform .25s cubic-bezier(.22, 1, .36, 1), box-shadow .25s ease;
 }
+
+.d1-row-top > .d1-card:not(.d1-card-add):hover,
+.d1-row-middle > .d1-card:hover,
+.d1-row-bottom > .d1-card:hover,
+.d1-monitor-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 14px 30px rgba(16, 24, 40, .09);
+}
+
+/* Entrada escalonada dos cartões, só na primeira visita da sessão. */
+@keyframes d1-rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+#dashboard.is-entering .d1-row-top > .d1-card,
+#dashboard.is-entering .d1-row-middle > .d1-card,
+#dashboard.is-entering .d1-monitor-card,
+#dashboard.is-entering .d1-row-bottom > .d1-card {
+  animation: d1-rise .5s cubic-bezier(.22, 1, .36, 1) backwards;
+}
+#dashboard.is-entering .d1-row-top > :nth-child(1) { animation-delay: .04s; }
+#dashboard.is-entering .d1-row-top > :nth-child(2) { animation-delay: .1s; }
+#dashboard.is-entering .d1-row-top > :nth-child(3) { animation-delay: .16s; }
+#dashboard.is-entering .d1-row-top > :nth-child(4) { animation-delay: .22s; }
+#dashboard.is-entering .d1-row-middle > :nth-child(1) { animation-delay: .26s; }
+#dashboard.is-entering .d1-row-middle > :nth-child(2) { animation-delay: .32s; }
+#dashboard.is-entering .d1-monitor-card { animation-delay: .36s; }
+#dashboard.is-entering .d1-row-bottom > :nth-child(1) { animation-delay: .42s; }
+#dashboard.is-entering .d1-row-bottom > :nth-child(2) { animation-delay: .48s; }
 
 .d1-row-top {
   display: grid;
@@ -528,6 +558,7 @@
   background: var(--d1-card);
   box-shadow: var(--d1-shadow);
   border-top: 3px solid var(--d1-green);
+  transition: transform .25s cubic-bezier(.22, 1, .36, 1), box-shadow .25s ease;
 }
 .d1-monitor-card.tone-slow { border-top-color: var(--d1-amber); }
 .d1-monitor-card.tone-down { border-top-color: var(--d1-red); }
@@ -727,5 +758,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .d1-nav-btn, .d1-logo, .d1-card-add { transition: none; }
+  .d1-nav-btn, .d1-logo, .d1-card-add, .d1-card, .d1-monitor-card { transition: none; }
+  #dashboard.is-entering .d1-card,
+  #dashboard.is-entering .d1-monitor-card { animation: none; }
 }
