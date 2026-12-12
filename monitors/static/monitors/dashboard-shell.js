@@ -1,10 +1,9 @@
 (() => {
   const sidebar = document.querySelector(".d1-sidebar");
   const path = document.querySelector(".d1-sidebar-bg path");
-  const nav = document.querySelector(".d1-nav");
-  const ativo = document.querySelector(".d1-nav-btn.is-active");
 
   function desenharRecorte() {
+    const ativo = document.querySelector(".d1-nav-btn.is-active");
     if (!sidebar || !path || !ativo) return;
     const altura = Math.round(sidebar.getBoundingClientRect().height);
     if (!altura) return;
@@ -27,15 +26,8 @@
     path.parentElement.setAttribute("viewBox", `0 0 76 ${altura}`);
   }
 
-  if (nav) {
-    nav.addEventListener("click", (evento) => {
-      const botao = evento.target.closest(".d1-nav-btn");
-      if (!botao) return;
-      for (const item of nav.querySelectorAll(".d1-nav-btn")) item.classList.remove("is-active");
-      botao.classList.add("is-active");
-      desenharRecorte();
-    });
-  }
+  // O item ativo vem do template. Clicar num link que troca de página não
+  // deve mover o recorte para um ícone que fica sem o fundo branco.
   desenharRecorte();
   window.addEventListener("resize", desenharRecorte);
   window.addEventListener("load", desenharRecorte);

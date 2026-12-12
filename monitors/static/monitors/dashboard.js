@@ -72,6 +72,8 @@
         const current = document.getElementById(id);
         const next = updated.getElementById(id);
         if (!current || !next || current === pointerRegion || current.contains(document.activeElement)) continue;
+        // Não troca a região sob o mouse: o clique não pode cair num cartão novo.
+        if (current.matches(":hover")) continue;
         if (current.querySelector('[data-check-active]')) continue;
         if (signature(current) === signature(next)) continue;
         current.replaceChildren(...next.childNodes);
