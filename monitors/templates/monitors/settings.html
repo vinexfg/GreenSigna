@@ -1,0 +1,61 @@
+{% extends "monitors/shell.html" %}
+{% block title %}Configurações — Green Signal{% endblock %}
+
+{% block page_header %}
+<header class="d1-page-head">
+  <div class="d1-page-copy">
+    <a class="d1-back" href="{% url 'dashboard' %}">← Voltar ao painel</a>
+    <h1 class="d1-greeting">Configurações</h1>
+    <p class="d1-subtext">Perfil e preferências da conta.</p>
+  </div>
+</header>
+{% endblock %}
+
+{% block page_content %}
+<div class="d1-stack">
+  <section class="d1-card d1-panel" aria-labelledby="profile-title">
+    <div class="d1-panel-head">
+      <div>
+        <h2 class="d1-panel-title" id="profile-title">Perfil</h2>
+        <p class="d1-panel-sub">O nome aparece na saudação do painel e no avatar.</p>
+      </div>
+      <span class="d1-avatar d1-avatar-inline" aria-hidden="true">{{ user.first_name|default:user.username|slice:":1"|upper }}</span>
+    </div>
+
+    <form method="post" class="d1-form">
+      {% csrf_token %}
+      <div class="d1-form-grid">
+        <div class="d1-field">
+          <label for="first_name">Nome</label>
+          <input id="first_name" name="first_name" type="text" value="{{ user.first_name }}" maxlength="150" autocomplete="given-name">
+        </div>
+        <div class="d1-field">
+          <label for="last_name">Sobrenome</label>
+          <input id="last_name" name="last_name" type="text" value="{{ user.last_name }}" maxlength="150" autocomplete="family-name">
+        </div>
+        <div class="d1-field">
+          <label for="username">Usuário</label>
+          <input id="username" type="text" value="{{ user.username }}" readonly>
+          <div class="d1-help">O usuário é usado no acesso com código.</div>
+        </div>
+      </div>
+      <div class="d1-form-actions">
+        <button type="submit" class="d1-btn d1-btn-dark-solid">Salvar perfil</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="d1-card d1-panel" aria-labelledby="account-title">
+    <div class="d1-panel-head">
+      <h2 class="d1-panel-title" id="account-title">Sessão</h2>
+    </div>
+    <p class="d1-panel-sub">Entrou como <strong>{{ user.get_full_name|default:user.username }}</strong>. {% if user.last_login %}Último acesso em {{ user.last_login|date:"d/m/Y H:i" }}.{% endif %}</p>
+    <div class="d1-form-actions">
+      <form method="post" action="{% url 'logout' %}">
+        {% csrf_token %}
+        <button class="d1-btn d1-btn-ghost" type="submit">Sair da conta</button>
+      </form>
+    </div>
+  </section>
+</div>
+{% endblock %}

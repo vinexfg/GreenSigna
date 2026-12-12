@@ -1,150 +1,154 @@
-{% extends "monitors/base.html" %}
+{% extends "monitors/shell.html" %}
 {% load static %}
 {% block title %}{{ monitor.name }} — Green Signal{% endblock %}
-{% block extra_head %}
+{% block page_head %}
 <script src="{% static 'monitors/latency.js' %}" defer></script>
-<script src="{% static 'monitors/manual-check.js' %}" defer></script>
 {% endblock %}
 
-{% block content %}
-<a class="back-link" href="{% url 'dashboard' %}">← Voltar ao painel</a>
-
-<section class="card detail-card" aria-labelledby="detail-title">
-  <header class="detail-header">
-    <div class="detail-identity">
-      <div class="detail-title">
-        <h1 id="detail-title">{{ monitor.name }}</h1>
-        <span class="badge badge-{{ monitor.status }}">{{ monitor.get_status_display }}</span>
-      </div>
-      <div class="subtext">{{ monitor.url }}</div>
-      {% if monitor.last_failure_reason %}
-      <div class="alert alert-error detail-error"><strong>Último erro:</strong> {{ monitor.last_failure_reason }}</div>
-      {% endif %}
-    </div>
-
-    <div class="action-group">
-      <form method="post" action="{% url 'monitor_check_now' monitor.pk %}" data-manual-check="{{ monitor.name }}">
-        {% csrf_token %}
-        <input type="hidden" name="next" value="{% url 'monitor_detail' monitor.pk %}">
-        <button class="btn btn-sm row-action row-action-check" type="submit" {% if monitor.is_paused %}disabled title="Retome o monitor antes de verificar"{% endif %}><span class="action-icon" aria-hidden="true"></span><span data-check-label>Verificar agora</span></button>
-      </form>
-      {% if monitor.is_paused %}
-      <form method="post" action="{% url 'monitor_resume' monitor.pk %}">
-        {% csrf_token %}
-        <input type="hidden" name="next" value="{% url 'monitor_detail' monitor.pk %}">
-        <button class="btn btn-primary btn-sm" type="submit">Retomar</button>
-      </form>
-      {% else %}
-      <form method="post" action="{% url 'monitor_pause' monitor.pk %}">
-        {% csrf_token %}
-        <input type="hidden" name="next" value="{% url 'monitor_detail' monitor.pk %}">
-        <button class="btn btn-sm" type="submit">Pausar</button>
-      </form>
-      {% endif %}
-      <a class="btn btn-sm" href="{% url 'monitor_edit' monitor.pk %}">Editar</a>
-      <form method="post" action="{% url 'monitor_delete' monitor.pk %}" onsubmit="return confirm('Excluir este monitor e todo o histórico?');">
-        {% csrf_token %}
-        <button class="btn btn-danger btn-sm" type="submit">Excluir</button>
-      </form>
-    </div>
-  </header>
-
-  <dl class="meta-grid">
-    <div class="meta-item"><dt>Intervalo</dt><dd>{{ monitor.check_interval_seconds }} s</dd></div>
-    <div class="meta-item"><dt>Tempo limite</dt><dd>{{ monitor.timeout_seconds }} s</dd></div>
-    <div class="meta-item"><dt>HTTP esperado</dt><dd>{{ monitor.expected_status_code }}</dd></div>
-    <div class="meta-item"><dt>Limite de lentidão</dt><dd>{{ monitor.latency_threshold_ms }} ms</dd></div>
-    <div class="meta-item"><dt>Último tempo</dt><dd>{% if monitor.last_response_time_ms is not None %}{{ monitor.last_response_time_ms }} ms{% else %}—{% endif %}</dd></div>
-    <div class="meta-item">
-      <dt>Validação JSON</dt>
-      <dd>{% if monitor.json_field_path %}<code>{{ monitor.json_field_path }} = {{ monitor.json_expected_value|default:"*" }}</code>{% else %}Desativada{% endif %}</dd>
-    </div>
-  </dl>
-</section>
-
-<section class="card" aria-labelledby="latency-title">
-  <header class="section-head chart-heading">
-    <div><h2 id="latency-title">Gráfico de Latência</h2><p class="subtext">Últimas 30 checagens</p></div>
-    {% if checks %}
-    <ul class="chart-legend" aria-label="Legenda de latência">
-      <li class="tone-green"><span aria-hidden="true"></span>Normal</li>
-      <li class="tone-amber"><span aria-hidden="true"></span>Lento</li>
-      <li class="tone-red"><span aria-hidden="true"></span>Falha</li>
-    </ul>
+{% block page_header %}
+<header class="d1-page-head">
+  <div class="d1-page-copy">
+    <a class="d1-back" href="{% url 'dashboard' %}">← Voltar ao painel</a>
+    <h1 class="d1-greeting d1-detail-title">
+      {{ monitor.name }}
+      <span class="d1-status d1-status-{{ monitor.status }}">{{ monitor.get_status_display }}</span>
+    </h1>
+    <p class="d1-subtext">{{ monitor.url }}</p>
+    {% if monitor.last_failure_reason %}
+    <p class="d1-note d1-note-fail">Último erro: {{ monitor.last_failure_reason }}</p>
     {% endif %}
-  </header>
-  <div class="chart-box" id="latency-chart-container" data-limit="{{ monitor.latency_threshold_ms }}">
-    <p class="empty-state">Ainda não há checagens registradas para exibir o gráfico.</p>
   </div>
-  {{ chart_points_json|json_script:"latency-chart-data" }}
-</section>
 
-<section class="card" aria-labelledby="incident-history-title">
-  <header class="section-head"><h2 id="incident-history-title">Histórico de incidentes</h2></header>
-  {% if incidents %}
-  <div class="table-wrap">
-    <table class="responsive-table history-table" role="table" aria-labelledby="incident-history-title">
-      <thead role="rowgroup"><tr role="row">
-        <th scope="col" role="columnheader">Início</th>
-        <th scope="col" role="columnheader">Fim</th>
-        <th scope="col" role="columnheader">Duração</th>
-        <th scope="col" role="columnheader">Motivo</th>
-      </tr></thead>
-      <tbody role="rowgroup">
-        {% for inc in incidents %}
-        <tr role="row">
-          <td role="cell" data-label="Início">{{ inc.started_at|date:"d/m/Y H:i:s" }}</td>
-          <td role="cell" data-label="Fim">
-            {% if inc.ended_at %}{{ inc.ended_at|date:"d/m/Y H:i:s" }}
-            {% else %}<span class="badge badge-down">Em andamento</span>{% endif %}
-          </td>
-          <td role="cell" data-label="Duração">{{ inc.duration_display }}</td>
-          <td role="cell" data-label="Motivo" class="row-wide">{{ inc.reason }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+  <div class="d1-page-actions">
+    <form method="post" action="{% url 'monitor_check_now' monitor.pk %}" data-manual-check="{{ monitor.name }}">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{% url 'monitor_detail' monitor.pk %}">
+      <button class="d1-btn d1-btn-ghost row-action row-action-check" type="submit" {% if monitor.is_paused %}disabled title="Retome o monitor antes de verificar"{% endif %}>
+        <span class="action-icon" aria-hidden="true"></span><span data-check-label>Verificar agora</span>
+      </button>
+    </form>
+    {% if monitor.is_paused %}
+    <form method="post" action="{% url 'monitor_resume' monitor.pk %}">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{% url 'monitor_detail' monitor.pk %}">
+      <button class="d1-btn d1-btn-ghost row-action row-action-resume" type="submit"><span class="action-icon" aria-hidden="true"></span>Retomar</button>
+    </form>
+    {% else %}
+    <form method="post" action="{% url 'monitor_pause' monitor.pk %}">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{% url 'monitor_detail' monitor.pk %}">
+      <button class="d1-btn d1-btn-ghost row-action row-action-pause" type="submit"><span class="action-icon" aria-hidden="true"></span>Pausar</button>
+    </form>
+    {% endif %}
+    <a class="d1-btn d1-btn-ghost" href="{% url 'monitor_edit' monitor.pk %}">Editar</a>
+    <form method="post" action="{% url 'monitor_delete' monitor.pk %}" onsubmit="return confirm('Excluir este monitor e todo o histórico?');">
+      {% csrf_token %}
+      <button class="d1-btn d1-btn-danger" type="submit">Excluir</button>
+    </form>
   </div>
-  {% else %}
-  <p class="empty-state">Nenhum incidente registrado até o momento.</p>
-  {% endif %}
-</section>
+</header>
+{% endblock %}
 
-<section class="card" aria-labelledby="check-history-title">
-  <header class="section-head"><h2 id="check-history-title">Histórico de checagens</h2></header>
-  {% if checks %}
-  <div class="table-wrap">
-    <table class="responsive-table history-table" role="table" aria-labelledby="check-history-title">
-      <thead role="rowgroup"><tr role="row">
-        <th scope="col" role="columnheader">Horário</th>
-        <th scope="col" role="columnheader">Resultado</th>
-        <th scope="col" role="columnheader">Código HTTP</th>
-        <th scope="col" role="columnheader">Duração</th>
-        <th scope="col" role="columnheader">Origem</th>
-        <th scope="col" role="columnheader">Motivo da falha</th>
-      </tr></thead>
-      <tbody role="rowgroup">
-        {% for c in checks %}
-        <tr role="row">
-          <td role="cell" data-label="Horário">{{ c.checked_at|date:"d/m/Y H:i:s" }}</td>
-          <td role="cell" data-label="Resultado">
-            {% if c.success and c.is_slow %}<span class="badge badge-slow">Lento</span>
-            {% elif c.success %}<span class="badge badge-operational">OK</span>
-            {% else %}<span class="badge badge-down">Falha</span>{% endif %}
-          </td>
-          <td role="cell" data-label="Código HTTP">{{ c.status_code|default:"—" }}</td>
-          <td role="cell" data-label="Duração">{% if c.response_time_ms is not None %}{{ c.response_time_ms }} ms{% else %}—{% endif %}</td>
-          <td role="cell" data-label="Origem">{% if c.is_manual %}Manual{% else %}Automática{% endif %}</td>
-          <td role="cell" data-label="Motivo da falha" class="row-wide">{{ c.failure_reason|default:"—" }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-  {% else %}
-  <p class="empty-state">Nenhuma checagem executada ainda.</p>
-  {% endif %}
-</section>
+{% block page_content %}
+<div class="d1-stack">
+  <section class="d1-card d1-panel" aria-labelledby="detail-config">
+    <div class="d1-panel-head">
+      <div>
+        <h2 class="d1-panel-title" id="detail-config">Configuração</h2>
+        <p class="d1-panel-sub">Parâmetros usados nas checagens deste monitor.</p>
+      </div>
+    </div>
+    <dl class="d1-meta-grid">
+      <div class="d1-meta-item"><dt>Intervalo</dt><dd>{{ monitor.check_interval_seconds }} s</dd></div>
+      <div class="d1-meta-item"><dt>Tempo limite</dt><dd>{{ monitor.timeout_seconds }} s</dd></div>
+      <div class="d1-meta-item"><dt>HTTP esperado</dt><dd>{{ monitor.expected_status_code }}</dd></div>
+      <div class="d1-meta-item"><dt>Limite de lentidão</dt><dd>{{ monitor.latency_threshold_ms }} ms</dd></div>
+      <div class="d1-meta-item"><dt>Último tempo</dt><dd>{% if monitor.last_response_time_ms is not None %}{{ monitor.last_response_time_ms }} ms{% else %}—{% endif %}</dd></div>
+      <div class="d1-meta-item">
+        <dt>Validação JSON</dt>
+        <dd>{% if monitor.json_field_path %}<code>{{ monitor.json_field_path }} = {{ monitor.json_expected_value|default:"*" }}</code>{% else %}Desativada{% endif %}</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="d1-card d1-panel" aria-labelledby="latency-title">
+    <div class="d1-panel-head">
+      <div>
+        <h2 class="d1-panel-title" id="latency-title">Latência das checagens</h2>
+        <p class="d1-panel-sub">Últimas 30 checagens.</p>
+      </div>
+      {% if checks %}
+      <ul class="d1-legend" aria-label="Legenda de latência">
+        <li><span class="d1-row-dot" aria-hidden="true"></span>Normal</li>
+        <li><span class="d1-row-dot is-slow" aria-hidden="true"></span>Lento</li>
+        <li><span class="d1-row-dot is-down" aria-hidden="true"></span>Falha</li>
+      </ul>
+      {% endif %}
+    </div>
+    <div class="d1-chart-box" id="latency-chart-container" data-limit="{{ monitor.latency_threshold_ms }}">
+      <p class="d1-panel-sub">Ainda não há checagens registradas para exibir o gráfico.</p>
+    </div>
+    {{ chart_points_json|json_script:"latency-chart-data" }}
+  </section>
+
+  <section class="d1-card d1-panel" aria-labelledby="incident-history-title">
+    <div class="d1-panel-head">
+      <h2 class="d1-panel-title" id="incident-history-title">Histórico de incidentes</h2>
+      <span class="d1-tag">{{ incidents|length }} registro{{ incidents|length|pluralize }}</span>
+    </div>
+    {% if incidents %}
+    <div class="d1-table-wrap">
+      <table class="d1-table">
+        <thead><tr><th>Início</th><th>Fim</th><th>Duração</th><th>Motivo</th></tr></thead>
+        <tbody>
+          {% for inc in incidents %}
+          <tr>
+            <td data-label="Início">{{ inc.started_at|date:"d/m/Y H:i:s" }}</td>
+            <td data-label="Fim">{% if inc.ended_at %}{{ inc.ended_at|date:"d/m/Y H:i:s" }}{% else %}<span class="d1-status d1-status-down">Em andamento</span>{% endif %}</td>
+            <td data-label="Duração">{{ inc.duration_display }}</td>
+            <td data-label="Motivo" class="d1-cell-muted d1-cell-wrap">{{ inc.reason }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="d1-panel-sub">Nenhum incidente registrado até o momento.</p>
+    {% endif %}
+  </section>
+
+  <section class="d1-card d1-panel" aria-labelledby="check-history-title">
+    <div class="d1-panel-head">
+      <h2 class="d1-panel-title" id="check-history-title">Histórico de checagens</h2>
+      <span class="d1-tag">{{ checks|length }} registro{{ checks|length|pluralize }}</span>
+    </div>
+    {% if checks %}
+    <div class="d1-table-wrap">
+      <table class="d1-table">
+        <thead><tr><th>Horário</th><th>Resultado</th><th>HTTP</th><th>Duração</th><th>Origem</th><th>Motivo da falha</th></tr></thead>
+        <tbody>
+          {% for c in checks %}
+          <tr>
+            <td data-label="Horário">{{ c.checked_at|date:"d/m/Y H:i:s" }}</td>
+            <td data-label="Resultado">
+              {% if c.success and c.is_slow %}<span class="d1-status d1-status-slow">Lento</span>
+              {% elif c.success %}<span class="d1-status d1-status-operational">OK</span>
+              {% else %}<span class="d1-status d1-status-down">Falha</span>{% endif %}
+            </td>
+            <td data-label="HTTP">{{ c.status_code|default:"—" }}</td>
+            <td data-label="Duração">{% if c.response_time_ms is not None %}{{ c.response_time_ms }} ms{% else %}—{% endif %}</td>
+            <td data-label="Origem" class="d1-cell-muted">{% if c.is_manual %}Manual{% else %}Automática{% endif %}</td>
+            <td data-label="Motivo da falha" class="d1-cell-muted d1-cell-wrap">{{ c.failure_reason|default:"—" }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="d1-panel-sub">Nenhuma checagem executada ainda.</p>
+    {% endif %}
+  </section>
+</div>
 {% endblock %}
 
 {% block notifications %}{% include "monitors/check-notifications.html" %}{% endblock %}

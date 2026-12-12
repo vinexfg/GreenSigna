@@ -1,69 +1,14 @@
-{% extends "monitors/base.html" %}
+{% extends "monitors/shell.html" %}
 {% load static %}
 {% block title %}Painel — Green Signal{% endblock %}
-{% block body_class %}d1-page{% endblock %}
-{% block extra_head %}
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="{% static 'monitors/dashboard.css' %}">
+{% block page_head %}
 <script src="{% static 'monitors/dashboard.js' %}" defer></script>
-<script src="{% static 'monitors/manual-check.js' %}" defer></script>
-<script src="{% static 'monitors/dashboard-shell.js' %}" defer></script>
 {% endblock %}
 
-{% block background %}{% endblock %}
-
-{% block content %}
-<div id="dashboard" class="d1-viewport is-entering">
-  <div class="d1-shell">
-    <aside class="d1-sidebar">
-      <svg class="d1-sidebar-bg" viewBox="0 0 76 800" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M 36,0 L 76,0 L 76,800 L 36,800 A 36,36 0 0,1 0,764 L 0,36 A 36,36 0 0,1 36,0 Z" fill="#0e0f12" />
-      </svg>
-
-      <div class="d1-sidebar-content">
-        <a class="d1-logo" href="{% url 'dashboard' %}" title="Green Signal" aria-label="Green Signal">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <rect x="12" y="2" width="8" height="8" transform="rotate(45 12 2)" fill="#ffffff" rx="1.5" />
-            <rect x="12" y="12" width="8" height="8" transform="rotate(45 12 12)" fill="#ffffff" rx="1.5" />
-          </svg>
-        </a>
-
-        <nav class="d1-nav" aria-label="Navegação principal">
-          <a class="d1-nav-btn is-active" href="{% url 'dashboard' %}" title="Painel" aria-label="Painel">
-            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg>
-          </a>
-          <a class="d1-nav-btn" href="#dashboard-monitors" title="Monitores" aria-label="Monitores">
-            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/></svg>
-          </a>
-          <a class="d1-nav-btn" href="{% url 'monitor_create' %}" title="Novo monitor" aria-label="Novo monitor">
-            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
-          </a>
-          <a class="d1-nav-btn" href="http://127.0.0.1:8001/control" target="_blank" rel="noopener" title="Demo Local" aria-label="Demo Local">
-            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
-          </a>
-          <a class="d1-nav-btn" href="/admin/" target="_blank" rel="noopener" title="Admin" aria-label="Admin">
-            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-          </a>
-        </nav>
-
-        <div class="d1-sidebar-bottom">
-          <a class="d1-avatar" href="/admin/" target="_blank" rel="noopener" title="Perfil de {{ user.username }}" aria-label="Perfil de {{ user.username }}">{{ user.username|slice:":2"|upper }}</a>
-          <form method="post" action="{% url 'logout' %}">
-            {% csrf_token %}
-            <button class="d1-logout" type="submit" title="Sair" aria-label="Sair">
-              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
-            </button>
-          </form>
-        </div>
-      </div>
-    </aside>
-
-    <main class="d1-main">
+{% block page_header %}
       <header class="d1-header">
         <div class="d1-header-copy">
-          <h1 class="d1-greeting">Olá, {{ user.first_name|default:user.username }}</h1>
+          <h1 class="d1-greeting">Olá, {{ user.get_full_name|default:user.username }}</h1>
           <p class="d1-subtext" id="dashboard-hero-status">
             <span class="d1-health-dot {{ overall_health.tone }}" aria-hidden="true"></span>
             {{ overall_health.label }}
@@ -87,7 +32,10 @@
       </header>
 
       <p id="refresh-note" class="d1-note" role="status" hidden></p>
+{% endblock %}
 
+{% block page_content %}
+<div id="dashboard" class="d1-stack is-entering">
       <section id="dashboard-kpis" class="d1-row-top" aria-label="Indicadores do monitoramento">
         <article class="d1-card d1-card-availability">
           <span class="d1-card-badge d1-badge-green" aria-hidden="true">
@@ -209,10 +157,10 @@
               <tbody>
                 {% for inc in open_incidents %}
                 <tr>
-                  <td class="d1-cell-strong"><a href="{% url 'monitor_detail' inc.monitor.pk %}">{{ inc.monitor.name }}</a></td>
-                  <td>{{ inc.started_at|date:"d/m/Y H:i:s" }}</td>
-                  <td>{{ inc.duration_display }}</td>
-                  <td class="d1-cell-muted">{{ inc.reason }}</td>
+                  <td data-label="Monitor" class="d1-cell-strong"><a href="{% url 'monitor_detail' inc.monitor.pk %}">{{ inc.monitor.name }}</a></td>
+                  <td data-label="Início">{{ inc.started_at|date:"d/m/Y H:i:s" }}</td>
+                  <td data-label="Duração">{{ inc.duration_display }}</td>
+                  <td data-label="Motivo" class="d1-cell-muted">{{ inc.reason }}</td>
                 </tr>
                 {% endfor %}
               </tbody>
@@ -319,14 +267,14 @@
               <tbody>
                 {% for c in recent_activity %}
                 <tr>
-                  <td class="d1-cell-strong">
+                  <td data-label="Monitor" class="d1-cell-strong">
                     <span class="d1-row-dot {% if not c.success %}is-down{% elif c.is_slow %}is-slow{% else %}is-ok{% endif %}" aria-hidden="true"></span>
                     {{ c.monitor.name }}
                   </td>
-                  <td>{{ c.status_code|default:"—" }}</td>
-                  <td>{% if c.response_time_ms is not None %}{{ c.response_time_ms }} ms{% else %}—{% endif %}</td>
-                  <td class="d1-cell-muted">{% if c.is_manual %}Manual{% else %}Auto{% endif %}</td>
-                  <td class="d1-cell-right d1-cell-muted">{{ c.checked_at|date:"H:i:s" }}</td>
+                  <td data-label="HTTP">{{ c.status_code|default:"—" }}</td>
+                  <td data-label="Tempo">{% if c.response_time_ms is not None %}{{ c.response_time_ms }} ms{% else %}—{% endif %}</td>
+                  <td data-label="Origem" class="d1-cell-muted">{% if c.is_manual %}Manual{% else %}Auto{% endif %}</td>
+                  <td data-label="Hora" class="d1-cell-right d1-cell-muted">{{ c.checked_at|date:"H:i:s" }}</td>
                 </tr>
                 {% endfor %}
               </tbody>
@@ -359,8 +307,6 @@
           {% endif %}
         </article>
       </section>
-    </main>
-  </div>
 </div>
 {% endblock %}
 

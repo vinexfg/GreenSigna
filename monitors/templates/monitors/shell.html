@@ -1,0 +1,36 @@
+{% extends "monitors/base.html" %}
+{% load static %}
+{% block body_class %}d1-page{% endblock %}
+
+{% block extra_head %}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="{% static 'monitors/dashboard.css' %}">
+<script src="{% static 'monitors/dashboard-shell.js' %}" defer></script>
+<script src="{% static 'monitors/manual-check.js' %}" defer></script>
+{% block page_head %}{% endblock %}
+{% endblock %}
+
+{% block background %}{% endblock %}
+
+{% block content %}
+<div class="d1-viewport">
+  <div class="d1-shell">
+    {% include "monitors/_sidebar.html" %}
+
+    <div class="d1-main">
+      {% if messages %}
+      <div class="d1-flash" aria-live="polite">
+        {% for message in messages %}
+        <p class="d1-flash-item tone-{{ message.tags|default:'info' }}">{{ message }}</p>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      {% block page_header %}{% endblock %}
+      {% block page_content %}{% endblock %}
+    </div>
+  </div>
+</div>
+{% endblock %}

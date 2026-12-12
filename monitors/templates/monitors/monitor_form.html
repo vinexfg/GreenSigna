@@ -1,35 +1,48 @@
-{% extends "monitors/base.html" %}
+{% extends "monitors/shell.html" %}
 {% block title %}{% if is_edit %}Editar monitor{% else %}Novo monitor{% endif %} — Green Signal{% endblock %}
 
-{% block content %}
-<a class="back-link" href="{% url 'dashboard' %}">← Voltar ao painel</a>
-<section class="card form-card" aria-labelledby="form-title">
-  <header class="form-heading">
-    <h1 id="form-title">{% if is_edit %}Editar monitor: {{ monitor.name }}{% else %}Cadastrar monitor{% endif %}</h1>
-    <p class="page-description">Configure a URL, os critérios HTTP e a validação opcional de JSON.</p>
-  </header>
+{% block page_header %}
+<header class="d1-page-head">
+  <div class="d1-page-copy">
+    <a class="d1-back" href="{% url 'dashboard' %}">← Voltar ao painel</a>
+    <h1 class="d1-greeting">{% if is_edit %}Editar monitor{% else %}Novo monitor{% endif %}</h1>
+    <p class="d1-subtext">{% if is_edit %}{{ monitor.name }}{% else %}Configure a URL, os critérios HTTP e a validação opcional de JSON.{% endif %}</p>
+  </div>
+</header>
+{% endblock %}
 
-  <form method="post">
-    {% csrf_token %}
-    {% if form.non_field_errors %}
-    <div class="alert alert-error" role="alert">{{ form.non_field_errors }}</div>
-    {% endif %}
-    <div class="form-grid">
-      {% for field in form %}
-      <div class="field{% if field.name == 'name' or field.name == 'url' %} field-wide{% endif %}">
-        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
-        {{ field }}
-        {% if field.help_text %}
-        <div class="help" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</div>
-        {% endif %}
-        {{ field.errors }}
+{% block page_content %}
+<div class="d1-stack">
+  <section class="d1-card d1-panel" aria-labelledby="form-title">
+    <div class="d1-panel-head">
+      <div>
+        <h2 class="d1-panel-title" id="form-title">Dados do monitor</h2>
+        <p class="d1-panel-sub">Os campos marcados são usados a cada checagem automática.</p>
       </div>
-      {% endfor %}
     </div>
-    <div class="action-group form-actions">
-      <button type="submit" class="btn btn-primary">{% if is_edit %}Salvar alterações{% else %}Criar monitor{% endif %}</button>
-      <a class="btn" href="{% if is_edit %}{% url 'monitor_detail' monitor.pk %}{% else %}{% url 'dashboard' %}{% endif %}">Cancelar</a>
-    </div>
-  </form>
-</section>
+
+    <form method="post" class="d1-form">
+      {% csrf_token %}
+      {% if form.non_field_errors %}
+      <div class="d1-alert" role="alert">{{ form.non_field_errors }}</div>
+      {% endif %}
+
+      <div class="d1-form-grid">
+        {% for field in form %}
+        <div class="d1-field{% if field.name == 'name' or field.name == 'url' %} d1-field-wide{% endif %}">
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% if field.help_text %}<div class="d1-help" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</div>{% endif %}
+          {{ field.errors }}
+        </div>
+        {% endfor %}
+      </div>
+
+      <div class="d1-form-actions">
+        <button type="submit" class="d1-btn d1-btn-dark-solid">{% if is_edit %}Salvar alterações{% else %}Criar monitor{% endif %}</button>
+        <a class="d1-btn d1-btn-ghost" href="{% if is_edit %}{% url 'monitor_detail' monitor.pk %}{% else %}{% url 'dashboard' %}{% endif %}">Cancelar</a>
+      </div>
+    </form>
+  </section>
+</div>
 {% endblock %}

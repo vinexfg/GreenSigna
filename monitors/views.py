@@ -193,6 +193,18 @@ def monitor_detail(request, pk: int):
     )
 
 
+@login_required
+def settings_view(request):
+    if request.method == 'POST':
+        user = request.user
+        user.first_name = (request.POST.get('first_name') or '').strip()[:150]
+        user.last_name = (request.POST.get('last_name') or '').strip()[:150]
+        user.save(update_fields=['first_name', 'last_name'])
+        messages.success(request, 'Perfil atualizado.')
+        return redirect('settings')
+    return render(request, 'monitors/settings.html')
+
+
 def _safe_redirect(request, fallback: str = 'dashboard'):
     """Redireciona apenas para rotas internas seguras do mesmo host."""
     next_url = request.POST.get('next')
