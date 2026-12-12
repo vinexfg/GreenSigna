@@ -79,6 +79,9 @@ DATABASES = {
         'NAME': BASE_DIR / 'db.sqlite3',
         'OPTIONS': {
             'timeout': 20,
+            # O worker checa monitores em paralelo. Sem BEGIN IMMEDIATE, uma
+            # transacao que le antes de gravar falha com "database is locked".
+            'transaction_mode': 'IMMEDIATE',
         },
     }
 }
