@@ -107,6 +107,32 @@ As checagens funcionam sem nenhum aviso configurado. Para receber aviso quando u
 
 A tela **Configurações** mostra qual canal está configurado. Um canal com erro não impede o outro, e a checagem do monitor nunca falha por causa do aviso.
 
+Para conferir o envio, rode:
+
+```powershell
+.\.venv\Scripts\python.exe manage.py avisos_teste
+```
+
+O comando mostra o servidor usado e envia uma mensagem de teste. Sem `DJANGO_EMAIL_HOST` configurado, a mensagem só aparece no terminal.
+
+**Exemplo com Resend** (serviço de e-mail, plano gratuito):
+
+1. Crie a conta em <https://resend.com> e gere uma chave em **API Keys**.
+2. Coloque no `.env`:
+
+```
+DJANGO_EMAIL_HOST=smtp.resend.com
+DJANGO_EMAIL_PORT=587
+DJANGO_EMAIL_HOST_USER=resend
+DJANGO_EMAIL_HOST_PASSWORD=re_sua_chave
+DJANGO_DEFAULT_FROM_EMAIL=Green Signal <onboarding@resend.dev>
+ALERT_EMAIL_TO=o e-mail da sua conta Resend
+```
+
+3. Rode `manage.py avisos_teste`.
+
+Com domínio próprio, troque `onboarding@resend.dev` pelo endereço do seu domínio verificado e envie para qualquer pessoa. Sem domínio verificado, o Resend só entrega no e-mail dono da conta.
+
 ---
 
 ## Configuração por variáveis de ambiente

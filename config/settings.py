@@ -181,12 +181,15 @@ LOGIN_REDIRECT_URL = 'dashboard'
 LOGOUT_REDIRECT_URL = 'login'
 
 
-# E-mail (usado pelos avisos). Sem EMAIL_HOST, o Django só imprime no console.
+# E-mail (usado pelos avisos). Com servidor SMTP configurado, envia de verdade.
+# Sem servidor, o Django só imprime o e-mail no terminal.
+EMAIL_HOST = env('DJANGO_EMAIL_HOST')
 EMAIL_BACKEND = env(
     'DJANGO_EMAIL_BACKEND',
-    'django.core.mail.backends.console.EmailBackend',
+    'django.core.mail.backends.smtp.EmailBackend'
+    if EMAIL_HOST
+    else 'django.core.mail.backends.console.EmailBackend',
 )
-EMAIL_HOST = env('DJANGO_EMAIL_HOST')
 EMAIL_PORT = int(env('DJANGO_EMAIL_PORT', '587'))
 EMAIL_HOST_USER = env('DJANGO_EMAIL_HOST_USER')
 EMAIL_HOST_PASSWORD = env('DJANGO_EMAIL_HOST_PASSWORD')
