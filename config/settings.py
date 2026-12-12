@@ -120,6 +120,9 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 
+# Em DEBUG, o acesso local usa um código de 4 dígitos deste usuário.
+DEMO_LOGIN_USERNAME = 'demo'
+
 LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'dashboard'
 LOGOUT_REDIRECT_URL = 'login'

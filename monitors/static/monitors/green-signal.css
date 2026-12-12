@@ -454,7 +454,8 @@ tbody tr:last-child td { border-bottom: 0; }
 .meta-item dd { margin: 3px 0 0; font-weight: 680; overflow-wrap: anywhere; }
 .chart-box { padding: 10px 12px 4px; }
 .chart-caption { margin: 0 0 6px; }
-.latency-chart { display: block; width: 100%; min-width: 450px; height: auto; max-height: 356px; }
+.latency-chart { display: block; width: 100%; height: auto; max-height: 356px; }
+.latency-chart.is-narrow .chart-label { font-size: 13px; }
 .chart-grid { stroke: #2a4449; vector-effect: non-scaling-stroke; }
 .chart-limit { stroke: #dfb977; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; }
 .chart-label { fill: #b5c8cc; font-size: 12px; }
@@ -657,7 +658,7 @@ tbody tr:last-child td { border-bottom: 0; }
   text-align: center;
 }
 .gauge-center strong { font-size: 1.55rem; line-height: 1.1; color: var(--green); }
-.gauge-center span { font-size: .65rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.gauge-center span { max-width: 84px; margin-inline: auto; font-size: .56rem; line-height: 1.15; letter-spacing: .02em; text-transform: uppercase; color: var(--muted); }
 .hero-stats { margin: 0; display: grid; gap: 10px; min-width: 150px; }
 .hero-stat dt { font-size: .68rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 650; }
 .hero-stat dd { margin: 0; font-size: 1.05rem; font-weight: 700; color: var(--text); }

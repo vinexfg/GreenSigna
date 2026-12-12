@@ -2,59 +2,93 @@
   const form = document.getElementById("access-form");
   if (!form) return;
 
-  const field = form.querySelector(".access-pin");
-  const pin = field.querySelector("input");
-  const slots = [...field.querySelectorAll(".access-pin-slots span")];
-  const status = document.querySelector("#access-card [role='status']");
-  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-  let sending = false;
+  const grupo = document.getElementById("access-pin");
+  const caixas = [...form.querySelectorAll(".otp-digit")];
+  const senha = document.getElementById("id_password");
+  const status = form.querySelector(".access-status");
+  const semAnimacao = matchMedia("(prefers-reduced-motion: reduce)");
+  let enviando = false;
 
-  function updateSlots() {
-    const length = pin.value.length;
-    slots.forEach((slot, index) => {
-      slot.toggleAttribute("data-filled", index < length);
-      slot.toggleAttribute("data-current", index === Math.min(length, slots.length - 1));
-    });
+  function juntar() {
+    senha.value = caixas.map((caixa) => caixa.value).join("");
   }
 
-  form.addEventListener("submit", async (event) => {
-    if (sending) {
-      event.preventDefault();
-      return;
+  function completa() {
+    return caixas.every((caixa) => /^\d$/.test(caixa.value));
+  }
+
+  function soltarConfetes() {
+    if (semAnimacao.matches) return;
+    for (let i = 0; i < 24; i += 1) {
+      const ponto = document.createElement("span");
+      ponto.className = "confete";
+      const angulo = (i * 137.5) * Math.PI / 180;
+      const distancia = 90 + (i % 5) * 34;
+      ponto.style.background = i % 3 === 0 ? "#34d399" : i % 3 === 1 ? "#6ee7b7" : "#22c55e";
+      ponto.style.borderRadius = i % 2 === 0 ? "50%" : "2px";
+      ponto.style.setProperty("--x", `${Math.cos(angulo) * distancia}px`);
+      ponto.style.setProperty("--y", `${Math.sin(angulo) * distancia + distancia * 0.2}px`);
+      ponto.style.animationDelay = `${(i % 4) * 40}ms`;
+      grupo.appendChild(ponto);
+      ponto.addEventListener("animationend", () => ponto.remove());
     }
-    sending = true;
+  }
+
+  function enviar() {
+    if (enviando) return;
+    enviando = true;
+    juntar();
+    grupo.classList.add("is-verified");
+    form.classList.add("is-verified");
     form.setAttribute("aria-busy", "true");
-    field.inert = true;
+    caixas.forEach((caixa) => { caixa.readOnly = true; });
+    soltarConfetes();
     status.textContent = "Validando o código…";
+    const espera = semAnimacao.matches ? 120 : 1050;
+    setTimeout(() => HTMLFormElement.prototype.submit.call(form), espera);
+  }
 
-    if (reducedMotion.matches) return;
-    event.preventDefault();
-    const animations = slots.flatMap((slot) => slot.getAnimations());
-    await Promise.allSettled(animations.map((animation) => animation.finished));
-    // A validação nativa já ocorreu em requestSubmit, antes da animação.
-    HTMLFormElement.prototype.submit.call(form);
+  caixas.forEach((caixa, indice) => {
+    caixa.addEventListener("input", (evento) => {
+      if (enviando) return;
+      const digito = caixa.value.replace(/\D/g, "").slice(-1);
+      caixa.value = digito;
+      if (digito && indice < caixas.length - 1) caixas[indice + 1].focus();
+      juntar();
+      if (completa()) enviar();
+    });
+
+    caixa.addEventListener("keydown", (evento) => {
+      if (evento.key === "Backspace" && !caixa.value && indice > 0) {
+        evento.preventDefault();
+        caixas[indice - 1].value = "";
+        caixas[indice - 1].focus();
+        juntar();
+      }
+      if (evento.key === "ArrowLeft" && indice > 0) caixas[indice - 1].focus();
+      if (evento.key === "ArrowRight" && indice < caixas.length - 1) caixas[indice + 1].focus();
+    });
+
+    caixa.addEventListener("paste", (evento) => {
+      evento.preventDefault();
+      if (enviando) return;
+      const digitos = (evento.clipboardData?.getData("text") ?? "").replace(/\D/g, "").slice(0, 4);
+      if (!digitos) return;
+      digitos.split("").forEach((digito, posicao) => {
+        if (caixas[posicao]) caixas[posicao].value = digito;
+      });
+      const proxima = caixas[Math.min(digitos.length, caixas.length - 1)];
+      proxima.focus();
+      juntar();
+      if (completa()) enviar();
+    });
   });
 
-  pin.addEventListener("input", (event) => {
-    updateSlots();
-    if (!event.isComposing && pin.value.length === slots.length && pin.validity.valid && !sending) {
-      form.requestSubmit();
-    }
-  });
-  pin.addEventListener("focus", updateSlots);
-
-  window.addEventListener("pageshow", (event) => {
-    if (event.persisted) {
-      form.reset();
-      sending = false;
-      field.inert = false;
-      status.textContent = "";
-      form.removeAttribute("aria-busy");
-    }
-    updateSlots();
-  });
-
-  updateSlots();
-  form.setAttribute("data-auto-submit", "");
-  if (matchMedia("(pointer: fine)").matches) pin.focus({ preventScroll: true });
+  if (grupo.dataset.erro) {
+    caixas[0].focus();
+  } else if (!semAnimacao.matches) {
+    caixas[0].focus({ preventScroll: true });
+  } else {
+    caixas[0].focus();
+  }
 })();

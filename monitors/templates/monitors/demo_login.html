@@ -15,24 +15,35 @@
       <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
       <span>Green <strong>Signal</strong></span>
     </div>
-    <h1 id="login-title">Entrar no painel</h1>
-    <p class="access-description" id="access-hint">Digite ou cole os quatro dígitos do seu código de acesso.</p>
+
+    <div class="otp-copy">
+      <h1 id="login-title">Confirme seu código</h1>
+    </div>
 
     {% if form.errors %}
     <div id="access-error" class="alert alert-error access-error" role="alert">Código inválido. Tente novamente.</div>
     {% endif %}
 
-    <form id="access-form" method="post">
+    <form id="access-form" method="post" novalidate>
       {% csrf_token %}
       <input type="hidden" name="next" value="{{ next }}">
-      <div class="field access-pin">
-        <label class="access-label" for="id_password">Código de acesso</label>
-        <input type="password" name="password" id="id_password" inputmode="numeric" autocomplete="current-password" pattern="[0-9]{4}" maxlength="4" required aria-describedby="access-hint{% if form.errors %} access-error{% endif %}"{% if form.errors %} aria-invalid="true"{% endif %}>
-        <div class="access-pin-slots" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+      <input type="hidden" name="password" id="id_password" value="">
+
+      <div class="otp-inputs" id="access-pin" role="group" aria-label="Código de acesso de quatro dígitos"{% if form.errors %} data-erro="1"{% endif %}>
+        <span class="otp-box"><input class="otp-digit" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="1" aria-label="Dígito 1"></span>
+        <span class="otp-box"><input class="otp-digit" type="text" inputmode="numeric" autocomplete="off" maxlength="1" aria-label="Dígito 2"></span>
+        <span class="otp-box"><input class="otp-digit" type="text" inputmode="numeric" autocomplete="off" maxlength="1" aria-label="Dígito 3"></span>
+        <span class="otp-box"><input class="otp-digit" type="text" inputmode="numeric" autocomplete="off" maxlength="1" aria-label="Dígito 4"></span>
+        <svg class="otp-tick" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M5 13l4 4L19 7" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
       </div>
-      <button type="submit" class="btn access-submit">Entrar</button>
+
+      <div class="footer-area">
+        <p class="access-status" role="status"></p>
+      </div>
+      <p class="otp-footer otp-success" aria-live="polite">Verificado. Entrando no painel…</p>
     </form>
-    <p class="access-status" role="status"></p>
   </section>
 </div>
 {% endblock %}
