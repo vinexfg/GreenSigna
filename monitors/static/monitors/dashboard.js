@@ -10,6 +10,7 @@
     "dashboard-hero-status",
     "dashboard-hero-gauge",
     "dashboard-kpis",
+    "dashboard-chart",
     "dashboard-incidents",
     "dashboard-monitors",
     "dashboard-activity",
@@ -78,9 +79,13 @@
         if (current.querySelector('[data-check-active]')) continue;
         if (signature(current) === signature(next)) continue;
         current.replaceChildren(...next.childNodes);
+        for (const [chave, valor] of Object.entries(next.dataset)) {
+          current.dataset[chave] = valor;
+        }
         changed = true;
       }
       if (changed) window.scrollTo({ top, left, behavior: "instant" });
+      document.dispatchEvent(new CustomEvent("dashboard-refreshed"));
       note.hidden = true;
     } catch {
       if (toggle.checked) {

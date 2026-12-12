@@ -83,6 +83,21 @@ def dashboard(request):
     recent_activity = list(CheckResult.objects.select_related('monitor')[:8])
     recent_incidents = list(Incident.objects.select_related('monitor')[:4])
 
+    # Série do gráfico: últimas checagens de todos os monitores, em ordem.
+    chart_checks = list(
+        CheckResult.objects.select_related('monitor').order_by('-checked_at', '-pk')[:24]
+    )
+    chart_points = [
+        {
+            'label': timezone.localtime(c.checked_at).strftime('%H:%M'),
+            'ms': c.response_time_ms or 0,
+            'success': c.success,
+            'is_slow': c.is_slow,
+            'monitor': c.monitor.name,
+        }
+        for c in reversed(chart_checks)
+    ]
+
     return render(
         request,
         'monitors/dashboard.html',
@@ -99,6 +114,7 @@ def dashboard(request):
             'checks_analyzed_count': checks_analyzed_count,
             'recent_activity': recent_activity,
             'recent_incidents': recent_incidents,
+            'chart_points_json': json.dumps(chart_points),
         },
     )
 

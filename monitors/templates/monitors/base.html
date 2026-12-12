@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="{% static 'monitors/green-signal.css' %}">
   {% block extra_head %}{% endblock %}
 </head>
-<body class="glassy-body">
+<body class="glassy-body {% block body_class %}{% endblock %}">
   {% block background %}{% include "monitors/signal-field.html" only %}{% endblock %}
   <a class="skip-link" href="#conteudo">Ir para o conteúdo</a>
 
