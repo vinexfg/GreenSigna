@@ -131,7 +131,9 @@
   font-size: .72rem;
   font-weight: 800;
   letter-spacing: .02em;
+  transition: transform .18s ease, box-shadow .18s ease;
 }
+.d1-avatar:hover { transform: scale(1.08); box-shadow: 0 0 0 3px rgba(255, 255, 255, .25); }
 
 .d1-logout {
   display: grid;
