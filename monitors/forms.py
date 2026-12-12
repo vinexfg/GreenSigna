@@ -23,8 +23,8 @@ class MonitorForm(forms.ModelForm):
             'timeout_seconds': forms.NumberInput(attrs={'min': 1, 'max': 120}),
             'expected_status_code': forms.NumberInput(attrs={'min': 100, 'max': 599}),
             'latency_threshold_ms': forms.NumberInput(attrs={'min': 10, 'max': 60000}),
-            'json_field_path': forms.TextInput(attrs={'placeholder': 'Ex.: status ou data.status'}),
-            'json_expected_value': forms.TextInput(attrs={'placeholder': 'Ex.: ok'}),
+            'json_field_path': forms.TextInput(),
+            'json_expected_value': forms.TextInput(),
         }
 
     def clean(self):
