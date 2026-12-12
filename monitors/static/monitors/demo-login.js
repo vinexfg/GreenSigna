@@ -42,6 +42,7 @@
     form.classList.add("is-verified");
     form.setAttribute("aria-busy", "true");
     caixas.forEach((caixa) => { caixa.readOnly = true; });
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     soltarConfetes();
     status.textContent = "Validando o código…";
     const espera = semAnimacao.matches ? 120 : 1050;

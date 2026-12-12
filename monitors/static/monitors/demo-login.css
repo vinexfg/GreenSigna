@@ -99,21 +99,21 @@
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 46px;
-  height: 46px;
+  width: 58px;
+  height: 58px;
   transform: translate(-50%, -50%) scale(.4);
   color: #6ee7b7;
   opacity: 0;
   pointer-events: none;
   z-index: 3;
   filter: drop-shadow(0 0 14px #34d39988);
-  transition: opacity .3s ease, transform .45s cubic-bezier(.34, 1.56, .64, 1);
+  transition: opacity .25s ease .12s, transform .45s cubic-bezier(.34, 1.56, .64, 1) .12s;
 }
 
-/* Sucesso: as caixas recuam e o visto aparece no centro. */
+/* Sucesso: as caixas somem e o visto aparece no lugar delas. */
 form.is-verified .otp-box {
-  opacity: .18;
-  transform: scale(.82);
+  opacity: 0;
+  transform: scale(.9);
   border-color: #34d399;
 }
 form.is-verified .otp-digit { color: transparent; }
