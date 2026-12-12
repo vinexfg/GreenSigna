@@ -34,26 +34,13 @@
 .access-brand .brand-mark i { width: 3px; }
 
 .otp-copy { position: relative; text-align: center; }
-.otp-copy h1,
-.otp-title-done {
+.otp-copy h1 {
   margin: 0;
   font-size: clamp(1.5rem, 5vw, 1.62rem);
   font-weight: 600;
   letter-spacing: -.03em;
   line-height: 1.2;
 }
-.otp-title-idle { transition: opacity .35s ease, transform .35s ease; }
-.otp-title-done {
-  position: absolute;
-  inset: 0;
-  margin: 0;
-  color: #34d399;
-  opacity: 0;
-  transform: translateY(10px);
-  transition: opacity .45s ease, transform .45s ease;
-}
-.is-complete .otp-title-idle { opacity: 0; transform: translateY(-10px); transition-delay: 2.1s; }
-.is-complete .otp-title-done { opacity: 1; transform: translateY(0); transition-delay: 2.1s; }
 
 .access-error { margin-top: 20px; text-align: center; }
 
@@ -191,10 +178,32 @@
 .otp-tick.is-on path { stroke-dashoffset: 0; }
 
 /* A caixa que fica no topo da pilha brilha no fim. */
-.is-complete .otp-box:first-of-type { animation: brilho 1.5s ease-in-out 2.6s infinite alternate; }
+.is-complete .otp-box-first { animation: brilho 1.5s ease-in-out 2.6s infinite alternate; }
 @keyframes brilho {
   from { box-shadow: 0 0 8px #22c55e66; }
   to { box-shadow: 0 0 24px #22c55e; }
+}
+
+/* Listra branca que passa na caixa final, como no original. */
+.otp-box::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -150%;
+  width: 50%;
+  height: 100%;
+  background: linear-gradient(to right, #ffffff00 0%, #ffffff66 50%, #ffffff00 100%);
+  transform: skewX(-25deg);
+  z-index: 5;
+  pointer-events: none;
+}
+.is-complete .otp-box-first::after {
+  animation: listra 3s cubic-bezier(.4, 0, .2, 1) 2.6s infinite;
+}
+@keyframes listra {
+  0% { left: -150%; }
+  25% { left: 200%; }
+  100% { left: 200%; }
 }
 
 .confete {
@@ -207,8 +216,8 @@
 
 .footer-area {
   position: relative;
-  min-height: 24px;
-  margin-top: 52px;
+  min-height: 0;
+  margin-top: 8px;
   display: grid;
   place-items: center;
 }
@@ -222,24 +231,6 @@
 }
 .is-complete .access-status { opacity: 0; transition: opacity .2s ease; }
 
-.otp-success {
-  position: absolute;
-  margin: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: #34d399;
-  font-size: 1rem;
-  font-weight: 600;
-  opacity: 0;
-  transform: translateY(15px) scale(.9);
-  transition: opacity .5s ease, transform .5s cubic-bezier(.34, 1.56, .64, 1);
-}
-.is-complete .otp-success {
-  opacity: 1;
-  transform: translateY(0) scale(1);
-  transition-delay: 2.7s;
-}
 
 @media (max-width: 520px) {
   /* No celular o cartão precisa caber inteiro acima da barra de baixo. */
@@ -247,9 +238,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .otp-box, .otp-digit, .otp-tick, .otp-title-idle, .otp-title-done, .otp-success,
-  .otp-path { transition: none; }
-  .otp-box::before, .otp-box, .otp-shock { animation: none; }
+  .otp-box, .otp-digit, .otp-tick, .otp-path { transition: none; }
+  .otp-box::before, .otp-box::after, .otp-box, .otp-shock { animation: none; }
   .is-complete .otp-digit { color: transparent; }
   .confete { display: none; }
 }
