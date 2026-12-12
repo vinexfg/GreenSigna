@@ -112,4 +112,11 @@
       document.dispatchEvent(new Event("manual-check-finished"));
     }
   });
+
+  // O painel troca as regiões sozinho. Nas outras telas a página recarrega para
+  // mostrar o resultado, depois de dar tempo de ler o aviso.
+  document.addEventListener("manual-check-finished", () => {
+    if (document.getElementById("dashboard")) return;
+    setTimeout(() => window.location.reload(), 2000);
+  });
 })();

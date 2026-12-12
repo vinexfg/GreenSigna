@@ -107,6 +107,14 @@
   z-index: 3;
 }
 [data-erro] .otp-box { background-color: #a65852; }
+.otp-inputs[data-erro] { animation: otp-tremer .42s ease-in-out both; }
+@keyframes otp-tremer {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-7px); }
+  45% { transform: translateX(7px); }
+  70% { transform: translateX(-4px); }
+  85% { transform: translateX(3px); }
+}
 [data-erro] .otp-box:focus-within {
   background-color: #e5786f;
   box-shadow: 0 8px 24px #e5786f26;
@@ -240,6 +248,7 @@
 @media (prefers-reduced-motion: reduce) {
   .otp-box, .otp-digit, .otp-tick, .otp-path { transition: none; }
   .otp-box::before, .otp-box::after, .otp-box, .otp-shock { animation: none; }
+  .otp-inputs[data-erro] { animation: none; }
   .is-complete .otp-digit { color: transparent; }
   .confete { display: none; }
 }
