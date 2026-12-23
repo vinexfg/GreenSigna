@@ -7,7 +7,7 @@ from django.db.models import F, Q
 from django.utils import timezone
 
 from monitors.models import Monitor
-from monitors.services import execute_monitor_check
+from monitors.services import available_check_lock, execute_monitor_check
 
 
 class Command(BaseCommand):
@@ -61,10 +61,7 @@ class Command(BaseCommand):
     def _get_due_monitor_ids(self) -> list[int]:
         now = timezone.now()
         due_monitors = (
-            Monitor.objects.filter(
-                is_paused=False,
-                is_checking=False,
-            )
+            Monitor.objects.filter(available_check_lock(now), is_paused=False)
             .filter(
                 Q(manual_check_requested_at__isnull=False)
                 | Q(next_check_at__isnull=True)

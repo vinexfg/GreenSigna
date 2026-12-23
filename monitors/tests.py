@@ -149,6 +149,24 @@ class MonitorCheckAndIncidentTests(TestCase):
         self.assertEqual(CheckResult.objects.filter(monitor=self.monitor, is_manual=True).count(), 1)
 
     @patch('monitors.services.requests.get')
+    def test_worker_recovers_stale_check_without_repeating_active_check(self, mock_get):
+        mock_get.return_value = make_response(200)
+        self.assertTrue(claim_monitor_for_check(self.monitor.pk))
+
+        call_command('run_monitor_worker', once=True, workers=1)
+        mock_get.assert_not_called()
+
+        Monitor.objects.filter(pk=self.monitor.pk).update(
+            checking_started_at=timezone.now() - timezone.timedelta(minutes=3),
+        )
+        call_command('run_monitor_worker', once=True, workers=1)
+
+        self.monitor.refresh_from_db()
+        self.assertFalse(self.monitor.is_checking)
+        self.assertEqual(self.monitor.status, Monitor.Status.OPERATIONAL)
+        self.assertEqual(self.monitor.checks.count(), 1)
+
+    @patch('monitors.services.requests.get')
     def test_manual_request_during_automatic_check_stays_in_queue(self, mock_get):
         def request_while_running(*args, **kwargs):
             request_manual_check(self.monitor)

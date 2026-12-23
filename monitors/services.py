@@ -142,15 +142,19 @@ def perform_http_check(monitor: Monitor) -> HttpCheckOutcome:
     )
 
 
+def available_check_lock(now: datetime, stale_seconds: int = 120) -> Q:
+    stale_cutoff = now - timedelta(seconds=stale_seconds)
+    return Q(is_checking=False) | Q(checking_started_at__lt=stale_cutoff)
+
+
 def claim_monitor_for_check(monitor_id: int, stale_seconds: int = 120) -> bool:
     """Reserva o monitor atomicamente para evitar duas checagens simultâneas."""
     now = timezone.now()
-    stale_cutoff = now - timedelta(seconds=stale_seconds)
     updated = Monitor.objects.filter(
         pk=monitor_id,
         is_paused=False,
     ).filter(
-        Q(is_checking=False) | Q(checking_started_at__lt=stale_cutoff)
+        available_check_lock(now, stale_seconds)
     ).update(
         is_checking=True,
         checking_started_at=now,
