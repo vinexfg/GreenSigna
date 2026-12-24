@@ -39,11 +39,23 @@ ECOSYSTEM_MONITORS = [
             'json_expected_value': 'ok',
         },
     },
+    {
+        'url': 'http://127.0.0.1:4174/api/backup-health',
+        'defaults': {
+            'name': 'Última restauração do Checker',
+            'check_interval_seconds': 10,
+            'timeout_seconds': 3,
+            'expected_status_code': 200,
+            'latency_threshold_ms': 500,
+            'json_field_path': 'status',
+            'json_expected_value': 'ok',
+        },
+    },
 ]
 
 
 class Command(BaseCommand):
-    help = 'Cadastra os monitores dos três serviços do ecossistema (Demo, NexusCoreERP e BackupRestoreChecker).'
+    help = 'Cadastra os monitores do ecossistema, incluindo disponibilidade e restauração do Checker.'
 
     def handle(self, *args, **options):
         for spec in ECOSYSTEM_MONITORS:

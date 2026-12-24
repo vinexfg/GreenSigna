@@ -99,6 +99,8 @@ Invoke-RestMethod "http://127.0.0.1:8001/set-mode?mode=indisponivel"
 
 Com o servidor do seu ERP rodando localmente, clique em **+ Cadastrar Monitor** no painel e informe a URL local do ERP (ex.: `http://127.0.0.1:3000/health` ou a porta configurada no seu ERP).
 
+Para cadastrar os monitores da demonstração do ecossistema, rode `python manage.py seed_ecosystem`. **BackupRestoreChecker** acompanha a disponibilidade do serviço. **Última restauração do Checker** acompanha o resultado da verificação mais recente.
+
 ---
 
 ## Avisos de incidente (opcional)
